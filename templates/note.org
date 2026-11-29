@@ -4,7 +4,7 @@
 #+Created:  {time:%Y-%m-%d-%H:%M:%S}
 #+Date:     {time:[%Y-%m-%d %a %H:%M]}
 #+STARTUP:  hidestars
-#+STARTUP:  odd
+#+STARTUP:  oddeven
 #+OPTIONS:  padline:no
 #+OPTIONS:  toc:1
 #+filename: {path}

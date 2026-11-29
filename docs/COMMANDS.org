@@ -1,26 +1,44 @@
-nvEmacs — Commands
-==================
+#+emacs:    <!-- ; -*-Org-*- -->
+#+Title:    nvEmacs Commands
+#+Author:   T. Charles Yun
+#+Created:  2026-11-27-09:28:15
+#+Date:     [2026-11-27 Fri 09:28]
+#+STARTUP:  hidestars
+#+STARTUP:  oddeven
+#+OPTIONS:  padline:no
+
+
+* nvEmacs — Commands
+:PROPERTIES:
+:CUSTOM_ID: nvemacs-commands
+:END:
 
 Command names are nvemacs-OBJECT-VERB, so M-x nvemacs-tags- TAB lists
 every tag command.  The objects are Notational Velocity's three areas —
-searchbar, notelist, notecontent — plus note (a note file), layout,
+Searchbar, Notelist, Notecontent — plus note (a note file), layout,
 index, tags, keys, report, edits and homepage.
 
+** Keys in =*nvEmacs*=
+:PROPERTIES:
+:CUSTOM_ID: keys-in-nvemacs
+:END:
 
-Keys in *nvEmacs*
------------------
-
-  RET          Open the selected note: in the note pane with the cursor
+#+begin_example
+  RET          Open the selected note: in the Notecontent with the cursor
                in it (or full frame in the list-only arrangement).  On an
-               empty search line: start a new, untitled note.  When nothing
+               empty Searchbar: start a new, untitled note.  When nothing
                matches: create a note named after the search.
-  C-o          Open the selected note in the note pane and move there.
-               C-u C-o: show it but stay in the list.
+  M-RET        Open the selected note in the whole frame, whatever the
+               arrangement (in a terminal, ESC RET also works).  On the
+               Searchbar it starts or creates a note as RET does.  F8 or
+               C-c ) brings back the layout it left; so does killing the
+               note.
   TAB          Next row.                 (nvemacs-notelist-next)
-  S-TAB        Previous row, or back to the search line.
+  S-TAB        Previous row, or back to the Searchbar.
                                          (nvemacs-notelist-previous)
-  Up / Down    Move between the search line and the rows, as in any
-  C-p / C-n    buffer.  The note under the cursor is previewed in the pane
+  Up / Down    Move between the Searchbar and the rows, as in any
+  C-p / C-n    buffer.  The note under the cursor is previewed in the
+               Notecontent
                after 0.2 s.
   mouse-1      Select the clicked row (on release).  On a column heading:
                sort by it; click again to reverse.
@@ -30,7 +48,7 @@ Keys in *nvEmacs*
                one, RET ends, C-g puts them back.
                                          (nvemacs-notelist-column-toggle)
   C-c C-c      Clear the search.         (nvemacs-searchbar-clear)
-  M-p / M-n    On the search line only: the previous or next search from
+  M-p / M-n    On the Searchbar only: the previous or next search from
                the history.  (nvemacs-searchbar-history-previous, -next)
   C-c C-n      New note titled with the search.  (nvemacs-note-new)
   C-c C-r      Rename the selected note.  (nvemacs-note-rename)
@@ -50,75 +68,87 @@ Keys in *nvEmacs*
                the frame's earlier windows, stop watching the folders.
                In one of several nvEmacs frames, leave only that frame.
                Works in a note too.      (nvemacs-quit)
+#+end_example
 
-On the search line you may type, use DEL, M-DEL, C-y (yank) and C-c C-c,
+On the Searchbar you may type, use DEL, M-DEL, C-y (yank) and C-c C-c,
 and move with C-a, C-e, C-f, C-b, M-f, M-b and the arrow keys.  Other
 editing commands (C-d, C-k, C-w, M-d, C-t, case changes, undo) are
 refused with a message.  Result rows cannot be edited; notes are edited in
 their own buffers.
 
-While a row is selected, the search line shows that note's title (its
-bold part).  Typing starts a new search; DEL, or moving back to the search
-line, brings back what you had typed.
+While a row is selected, the Searchbar shows that note's title (its
+bold part).  Typing starts a new search; DEL, or moving back to the
+Searchbar, brings back what you had typed.
 
-Returning with F8 puts the cursor on the search line with your search.
-With nothing typed, the note pane clears too.  The setting
+Returning with F8 puts the cursor on the Searchbar with your search.
+With nothing typed, the Notecontent clears too.  The setting
 nvemacs-searchbar-return-shows can keep the note and show its title
-instead (see SETTINGS.txt, Layout).
+instead (see [[file:SETTINGS.org][SETTINGS.org]], Layout).
 
 Error messages name a file by its filename and the last 20 characters of
-its folder, to stay short: a.org <...one/notes/work/2026/>.  *Messages*
+its folder, to stay short: a.org <...one/notes/work/2026/>.  =*Messages*=
 (C-h e) always has the full path.
 
 Scroll bar, wheel and trackpad move only the view; the selected note
-stays, and the search line stays at the top.  Clicking it there goes back
-to it.  See README.txt, "The selected note and the view".
+stays, and the Searchbar stays at the top.  Clicking it there goes back
+to it.  See [[file:GUIDE.org][GUIDE.org]], "The selected note and the view".
 
+** Keys in notes opened by nvEmacs (nvemacs-note-mode, " nv")
+:PROPERTIES:
+:CUSTOM_ID: keys-in-notes-opened-by-nvemacs-nvemacs-note-mode-nv
+:END:
 
-Keys in notes opened by nvEmacs (nvemacs-note-mode, " nv")
------------------------------------------------------------
-
+#+begin_example
   C-c )        Back to nvEmacs, restoring its layout.
                                          (nvemacs-searchbar-return)
   C-c C-]      Exit nvEmacs.             (nvemacs-quit)
+#+end_example
 
 Every other key in a note keeps its usual meaning.  In an Org note,
 C-c C-q is Org's own tag command.
 
+** Suggested global key (not bound by nvEmacs)
+:PROPERTIES:
+:CUSTOM_ID: suggested-global-key-not-bound-by-nvemacs
+:END:
 
-Suggested global key (not bound by nvEmacs)
--------------------------------------------
-
+#+begin_example
   F8           (global-set-key [f8] #'nvemacs-searchbar-return)
                Go to nvEmacs from anywhere; from a note nvEmacs opened,
                return with the layout restored.  nvEmacs must be loaded
                first, with (require 'nvemacs) or use-package's :bind:
-               see README.txt, "Installing".
+               see INSTALL.org.
+#+end_example
 
-
-M-x commands
-------------
+** M-x commands
+:PROPERTIES:
+:CUSTOM_ID: m-x-commands
+:END:
 
 Starting and leaving
 
+#+begin_example
   nvemacs                         Start nvEmacs in this frame: take it over
                                   and show the newest notes.
   nvemacs-searchbar-return        Return to nvEmacs from anywhere (F8,
                                   C-c ) in notes).
   nvemacs-quit                    Exit nvEmacs (C-c C-]).
   nvemacs-version                 Show the version of nvEmacs.
-  nvemacs-usage                   Show USAGE.txt, how to search, in the note
-                                  pane; the cursor stays on the search line.
+  nvemacs-usage                   Show USAGE.org, how to search, in the
+                                  Notecontent; the cursor stays on the
+                                  Searchbar.
   nvemacs-homepage-show          Show the home page, up to date.  On the
                                   page: RET opens a note, g refreshes,
-                                  q returns to the search line.
+                                  q returns to the Searchbar.
   nvemacs-homepage-open-link      Open the note whose title is at point (RET
                                   on the home page).
+#+end_example
 
 Notes
 
+#+begin_example
   nvemacs-note-open               Open the selected note (RET).
-  nvemacs-note-open-other-window  Open it in the note pane (C-o).
+  nvemacs-note-open-full-frame    Open it in the whole frame (M-RET).
   nvemacs-note-new                Create a note titled TITLE in the default
                                   naming style and open it (C-c C-n).  An
                                   existing note of that name is opened
@@ -135,14 +165,16 @@ Notes
                                   the index.
   nvemacs-note-delete             Move it to the system Trash, after asking.
                                   Unsaved edits are kept for 7 days.
+#+end_example
 
-Searchbar and notelist
+Searchbar and Notelist
 
+#+begin_example
   nvemacs-searchbar-clear         Clear the search (C-c C-c).
   nvemacs-searchbar-history       Turn search history on or off.  Off asks,
                                   then deletes the history file.
   nvemacs-searchbar-history-list  Show past searches in place of the
-                                  notelist.  Type to filter; on a row, RET
+                                  Notelist.  Type to filter; on a row, RET
                                   runs it, d deletes it, q returns.
   nvemacs-searchbar-history-previous   The previous search (M-p).
   nvemacs-searchbar-history-next       The next search (M-n).
@@ -153,9 +185,11 @@ Searchbar and notelist
   nvemacs-notelist-widths-set     Set the tags column width yourself, kept
                                   in settings.eld.  An empty answer measures
                                   it again.
+#+end_example
 
 Sorting and columns
 
+#+begin_example
   nvemacs-notelist-sort           Reverse the current sort (C-c ^ ^).
   nvemacs-notelist-sort-column    Choose a column from a menu (C-c ^).
   nvemacs-notelist-sort-title     Sort by that column; run it again to
@@ -169,22 +203,28 @@ Sorting and columns
   nvemacs-notelist-column-created-toggle   session.  The title is always
   nvemacs-notelist-column-added-toggle     shown.
   nvemacs-notelist-column-modified-toggle
+#+end_example
 
 Layout
 
+#+begin_example
   nvemacs-layout-cycle            Cycle this frame's arrangement (C-c C-v).
+#+end_example
 
 Tags
 
+#+begin_example
   nvemacs-tags-edit               Edit the selected note's file tags in the
                                   minibuffer (comma-separated, with
                                   completion).  In the form the note already
                                   uses.  Written, and indexed, when you leave
                                   the note or its row.
   nvemacs-tags-list               List every tag with how many notes have it.
+#+end_example
 
 Unsaved edits
 
+#+begin_example
   nvemacs-edits-recover           List edits left by a crash or forced quit.
                                   In the list: d compare with the note,
                                   RET use them, x discard them, g refresh.
@@ -193,9 +233,11 @@ Unsaved edits
   nvemacs-edits-diff              Show how they differ from the note (d).
   nvemacs-edits-discard           Discard them: they move to discarded/ for
                                   7 days (x).
+#+end_example
 
 Index
 
+#+begin_example
   nvemacs-index-refresh           Re-scan the watched folders now and search
                                   again (C-c C-g).
   nvemacs-index-reconcile         Re-scan the watched folders now (metadata
@@ -216,14 +258,18 @@ Index
   nvemacs-index-malformed         Write and show malformed.org: notes whose
                                   header needs attention, by problem, with
                                   how to fix each.  It never edits them.
+#+end_example
 
 Keys
 
+#+begin_example
   nvemacs-keys-list               List every key in the notes, with how many
                                   notes use it and where (*nvEmacs keys*).
+#+end_example
 
-Reports (each opens *nvEmacs report*)
+Reports (each opens =*nvEmacs report*=)
 
+#+begin_example
   nvemacs-report-all              Every report below.
   nvemacs-report-memory           Process size, Lisp heap, SQLite memory,
                                   rows listed.
@@ -234,23 +280,28 @@ Reports (each opens *nvEmacs report*)
                                   time.
   nvemacs-report-log              The measurement logs and their newest
                                   records.
+#+end_example
 
 Modes
 
+#+begin_example
   nvemacs-instrumentation         Global minor mode, on by default: log
                                   startup, session and re-scan measurements
-                                  (see SETTINGS.txt, Data and logs).
+                                  (see SETTINGS.org, Data and logs).
   nvemacs-mode                    Major mode of *nvEmacs* (set by nvemacs).
   nvemacs-note-mode               Minor mode in notes nvEmacs opened.
   nvemacs-homepage-mode           Minor mode with the home page's keys.
   nvemacs-homepage-md-mode        Major mode of a Markdown home page.  An Org
                                   page uses org-mode.
   nvemacs-edits-mode              Major mode of the list of unsaved edits.
+#+end_example
 
+** Search syntax
+:PROPERTIES:
+:CUSTOM_ID: search-syntax
+:END:
 
-Search syntax
--------------
-
+#+begin_example
   whale ishmael     notes containing both, anywhere, as parts of words
   my_note           only "my_note": % and _ are plain characters too
   "blue whale"      that phrase, even across a line break
@@ -263,7 +314,8 @@ Search syntax
   dir:work          notes in a folder starting with "work", and its subfolders
   created:2026-11   notes created in November 2026 (also added:, modified:)
   "key:string"      the literal text, not a prefix
+#+end_example
 
-USAGE.txt has every form, with examples.  Case and accents are ignored.  In the default sort, title matches (the
+[[file:USAGE.org][USAGE.org]] has every form, with examples.  Case and accents are ignored.  In the default sort, title matches (the
 first 60 columns of a title) come first, then the other matches, each
 group newest first.  Any other sort orders every match by its column.

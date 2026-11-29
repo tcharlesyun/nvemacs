@@ -1,0 +1,108 @@
+#+emacs:    <!-- ; -*-Org-*- -->
+#+Title:    README
+#+Author:   T. Charles Yun
+#+Created:  2026-11-27-09:28:15
+#+Date:     [2026-11-27 Fri 09:28]
+#+OPTIONS:  toc:nil
+#+STARTUP:  hidestars
+#+STARTUP:  oddeven
+#+OPTIONS:  padline:no
+
+
+* nvEmacs
+
+Notational Velocity-style note search for Emacs.
+
+Type in one line; the notes that match appear underneath as you type,
+newest first; the selected note shows beside or below the Notelist.
+Press RET to open it, or, when nothing matches, to create a note named
+after what you typed.  Notes are ordinary files (Org, Markdown, plain
+text) in folders you choose.  nvEmacs is pure Emacs Lisp; the search
+index is a SQLite FTS5 trigram database that Emacs opens directly.
+
+M-x nvemacs-version shows the version you are running.
+
+Useful files:
+
+| filename                  | description                               |
+|---------------------------+-------------------------------------------|
+| [[file:docs/INSTALL.org][docs/INSTALL.org]]          | installing, upgrading and compiling       |
+| [[file:docs/GUIDE.org][docs/GUIDE.org]]            | how nvEmacs works, from the first start   |
+| [[file:docs/USAGE.org][docs/USAGE.org]]            | how to search, with examples              |
+| [[file:docs/COMMANDS.org][docs/COMMANDS.org]]         | keys and M-x commands                     |
+| [[file:docs/SETTINGS.org][docs/SETTINGS.org]]         | every setting, with its default           |
+| [[file:LICENSE.txt][LICENSE.txt]]               | the GNU General Public License, version 3 |
+| [[file:docs/ACKNOWLEDGEMENTS.org][docs/ACKNOWLEDGEMENTS.org]] | the projects nvEmacs used for inspiration |
+| [[file:docs/LLM.org][docs/LLM.org]]              | how nvEmacs was made                      |
+
+** Requirements
+:PROPERTIES:
+:CUSTOM_ID: requirements
+:END:
+
+- Emacs 29.1 or later, built with SQLite support: (sqlite-available-p)
+  must return t.  Without it, M-x nvemacs stops with a message saying so.
+  SQLite must have the FTS5 trigram tokenizer (3.34+).
+- Developed and tested on GNU Emacs 31.1 (macOS), SQLite 3.54.1.  Earlier
+  Emacs versions are not tested yet.
+- No other packages or servers.  To read a file's creation date for the
+  Added column, nvEmacs runs the system's stat program on macOS, BSD and
+  Linux.  Without it, Added uses the file's modified date.
+
+** Installation
+:PROPERTIES:
+:CUSTOM_ID: installing
+:END:
+
+Emacs 30 or later: put this in your init file (~/.emacs.d/init.el).
+The first time Emacs starts with it, use-package downloads nvEmacs from
+GitHub.
+
+#+begin_example
+(use-package nvemacs
+  :vc (:url "https://github.com/tcharlesyun/nvemacs" :rev :newest)
+  :bind ("<f8>" . nvemacs-searchbar-return))     ; suggested
+#+end_example
+
+[[file:docs/INSTALL.org][docs/INSTALL.org]] covers Emacs 29, installing by hand, watched folders,
+upgrading and compiling.
+
+** TL;DR
+
+- M-x nvemacs
+- Enter a directory that has your plain text notes when prompted
+- Start typing to search for notes.  Notes matching the search appear
+  below.
+- Use arrow keys or the mouse to select a note from the Notelist.
+  Selected notes are opened in the Notecontent, beside or below the
+  Notelist
+- Select the note, edit (or not).
+- F8 returns to nvEmacs and an empty Searchbar
+
+** Not built yet
+:PROPERTIES:
+:CUSTOM_ID: not-built-yet
+:END:
+
+- The naming-style picker.
+- One search per frame (all frames share the one =*nvEmacs*= buffer).
+- Section-only tag search, renaming a tag across notes.
+
+** License
+:PROPERTIES:
+:CUSTOM_ID: license
+:END:
+
+Copyright (C) 2026 T. Charles Yun
+
+nvEmacs is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your
+option) any later version.  It is distributed in the hope that it will be
+useful, but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See [[file:LICENSE.txt][LICENSE.txt]] for
+the full license.
+
+No code from Notational Velocity (GPLv3) or Deft (BSD 3-clause) is
+included; both inspired the design.  See
+[[file:docs/ACKNOWLEDGEMENTS.org][docs/ACKNOWLEDGEMENTS.org]].

@@ -4,7 +4,7 @@
 
 ;; Author: T. Charles Yun
 ;; Assisted-by: LLM/Claude Code (2026)
-;; Version: 0.0.6
+;; Version: 0.0.7
 ;; Package-Requires: ((emacs "29.1"))
 ;; Keywords: convenience, text, notes, Notational Velocity
 ;; URL: https://github.com/tcharlesyun/nvemacs
@@ -37,9 +37,9 @@
 ;; used instead, and those two commands then say to change it there.
 ;; nvEmacs never writes the init file.
 ;;
-;; README.txt (install and start), USAGE.txt (searching), COMMANDS.txt
-;; and SETTINGS.txt at https://github.com/tcharlesyun/nvemacs describe
-;; the rest.
+;; README.org and, in docs/, INSTALL.org, GUIDE.org (how it works),
+;; USAGE.org (searching), COMMANDS.org and SETTINGS.org, beside this file
+;; and at https://github.com/tcharlesyun/nvemacs, describe the rest.
 
 ;;; Code:
 
@@ -1207,7 +1207,7 @@ Without it there is no index, and nvEmacs cannot run."
 
 (defun nvemacs--bump-generation (db)
   "Count one more change to the index DB.
-A list or cache drawn for an older generation is stale."
+A notelist or cache drawn for an older generation is stale."
   (sqlite-execute db "UPDATE info SET value = value + 1 WHERE key = 'generation'"))
 
 (defun nvemacs--delete-id (db id)
@@ -2151,7 +2151,7 @@ one."
 Plan steps come first, then queued items, for up to
 `nvemacs-sync-slice-ms' (at least one step), stopping early when input
 is pending.  While work remains, reschedule once Emacs is idle; at the
-end, show the notes that changed in the list."
+end, show the notes that changed in the notelist."
   (setq nvemacs--work-timer nil)
   (when (or nvemacs--plan nvemacs--sync-queue)
     (let* ((db (nvemacs--db))
@@ -2581,7 +2581,7 @@ date that cannot be read."
     (pcase kind
       ('tag
        ;; Not `nvemacs--tag-normalize': a trailing `_' being typed
-       ;; (`tag:alpha_') must narrow the list, not be trimmed.
+       ;; (`tag:alpha_') must narrow the notelist, not be trimmed.
        (let ((tg (replace-regexp-in-string
                   "\\`_+" "" (nvemacs--underscore v nvemacs--tag-chars))))
          (when (string-match-p "[^_]" tg) (nvemacs--fold tg))))
@@ -2771,7 +2771,7 @@ groups, and `nvemacs--query-bad' the first date that cannot be read."
 FOLDER is as stored, ending in `/'; FOLDED is it folded for matching.
 START is where in FOLDED the watched folder's own name begins, so a
 partial name can be kept from matching a folder above it.  Reading every
-path takes ~95 ms on 42,460 notes, so the list is kept for this index
+path takes ~95 ms on 42,460 notes, so the notelist is kept for this index
 and read again only when a note lands in a new folder
 \(`nvemacs--dir-note-added'), not on every save.  A folder left empty
 matches no note, so it can stay."
@@ -2912,7 +2912,7 @@ group (group TEXT NODE) is its node."
 (defun nvemacs--tag-filter (inc exc &optional per-row)
   "Return (FRAGMENT . ARGS), SQL that restricts `rowid' by the filters.
 The notes kept match every filter of INC and none of EXC.  Tags and keys
-match by the start of the name, so the list narrows while one is typed.
+match by the start of the name, so the notelist narrows while one is typed.
 A date that cannot be read matches nothing.  FRAGMENT is empty or begins
 with \" AND\".
 
@@ -2962,7 +2962,7 @@ inner SELECT renames `id' so that `rowid' is the outer query's row."
 (defun nvemacs--reindex (path &optional was)
   "Read note PATH again now and replace its index entry.
 This happens always, even when size and mtime look unchanged: a tag
-edit can keep both.  Only the note's row in the list changes: it moves
+edit can keep both.  Only the note's row in the notelist changes: it moves
 to the top (redrawing every listed row after each auto-save stalled
 typing).  WAS is the path the note had, if it has just been moved."
   (when nvemacs--db
@@ -3011,9 +3011,9 @@ typing).  WAS is the path the note had, if it has just been moved."
 
 (defcustom nvemacs-grow-delay 0.5
   "Idle seconds between steps that lengthen the notelist.
-Each time Emacs has been idle this many more seconds, the list grows by
+Each time Emacs has been idle this many more seconds, the notelist grows by
 one screenful, until every match is listed.  It also grows at once when
-the cursor nears its last row.  nil means the list stays one screenful."
+the cursor nears its last row.  nil means the notelist stays one screenful."
   :type '(choice (number :tag "Seconds") (const :tag "Never" nil))
   :package-version '(nvemacs . "0.0.2"))
 
@@ -3038,12 +3038,12 @@ with the square of the rows: 47 ms of a 4,783-row redraw, measured
 (defvar-local nvemacs--rendered-size nil
   "(WIDTH . HEIGHT) of the window when rows were last drawn.")
 (defvar-local nvemacs--selected-title nil
-  "Rowid whose title the search line shows in place of the typed search.
-nil when the search line shows what the user typed.")
+  "Rowid whose title the searchbar shows in place of the typed search.
+nil when the searchbar shows what the user typed.")
 (defvar-local nvemacs--typed nil
-  "The typed search, kept while the search line shows a selected title.")
+  "The typed search, kept while the searchbar shows a selected title.")
 (defvar nvemacs--inhibit-search nil
-  "Non-nil while nvEmacs itself rewrites the search line (no new search).")
+  "Non-nil while nvEmacs itself rewrites the searchbar (no new search).")
 (defvar-local nvemacs--selected-id nil
   "Rowid of the selected note, or nil.
 Kept apart from point, which Emacs drags along when a window scrolls.")
@@ -3054,21 +3054,21 @@ Point is then only where Emacs keeps it on screen, and means nothing.")
   "Non-nil while a command that started in the notelist runs.")
 
 (defcustom nvemacs-show-selected-title t
-  "Non-nil means the search line shows the title of the selected row.
-Moving onto a result row shows that note's title on the search line, as
+  "Non-nil means the searchbar shows the title of the selected row.
+Moving onto a result row shows that note's title on the searchbar, as
 Notational Velocity does (AppController.m:1559-1571).  Typing replaces
-the title with a new search; DEL, or moving back to the search line,
+the title with a new search; DEL, or moving back to the searchbar,
 restores the search you typed."
   :type 'boolean
   :package-version '(nvemacs . "0.0.2"))
 
 (defface nvemacs-selected-title '((t :inherit region))
-  "Face of a selected note's title shown on the search line.")
+  "Face of a selected note's title shown on the searchbar.")
 
 (defvar-keymap nvemacs-mode-map
   :doc "Keymap of the nvEmacs search buffer."
   "RET" #'nvemacs-note-open
-  "C-o" #'nvemacs-note-open-other-window
+  "M-RET" #'nvemacs-note-open-full-frame
   "C-c C-c" #'nvemacs-searchbar-clear
   "M-p" #'nvemacs-searchbar-history-previous
   "M-n" #'nvemacs-searchbar-history-next
@@ -3094,7 +3094,7 @@ restores the search you typed."
   "<drag-mouse-1>" #'nvemacs-notelist-mouse-select
   "TAB" #'nvemacs-notelist-next
   "<backtab>" #'nvemacs-notelist-previous
-  ;; Search line: movement and basic query edits only.  Other editing
+  ;; Searchbar: movement and basic query edits only.  Other editing
   ;; commands are refused, remapped by command so every key bound to them
   ;; is covered.  Result rows are read-only text anyway.
   "<remap> <delete-char>" #'nvemacs--refuse
@@ -3112,14 +3112,14 @@ restores the search you typed."
   "<remap> <undo-redo>" #'nvemacs--refuse)
 
 (defun nvemacs-notelist-mouse-select (event)
-  "Select the row clicked in EVENT, or put point on the search line.
+  "Select the row clicked in EVENT, or put point on the searchbar.
 Bound to the button RELEASE, with the press doing nothing.  With Emacs's
 default press handler (`mouse-drag-region') the selected title replaced
-the search line between press and release; if that line changes height
+the searchbar between press and release; if that line changes height
 \(Hangul/Hanja fallback fonts are taller), every row shifts, and the
 release lands on another row or starts a drag region (Hangul
 rows could not be re-selected by mouse).  A click in the empty space
-below the last row selects the list's window and changes nothing else."
+below the last row selects the notelist's window and changes nothing else."
   (interactive "e")
   (let ((pos (event-end event)))
     (if (nvemacs--below-rows-p pos)
@@ -3129,7 +3129,7 @@ below the last row selects the list's window and changes nothing else."
   (deactivate-mark))
 
 (defun nvemacs--below-rows-p (position)
-  "Return non-nil if the click POSITION is in the empty space below the list.
+  "Return non-nil if the click POSITION is in the empty space below the rows.
 Emacs reports such a click at the end of the buffer, exactly as it does
 one past the text of the last row; only its height on screen tells them
 apart.  That is compared in pixels, since rows with Hangul are taller."
@@ -3149,7 +3149,7 @@ apart.  That is compared in pixels, since rows with Hangul are taller."
   (interactive)
   (message "%s" (nvemacs--command-text
                  (or this-original-command this-command "This command")
-                 "does not work on the search line"
+                 "does not work on the searchbar"
                  "Type, or use DEL, M-DEL, C-y or C-c C-c, to edit the search")))
 
 (define-derived-mode nvemacs-mode fundamental-mode "nvEmacs"
@@ -3158,7 +3158,7 @@ apart.  That is compared in pixels, since rows with Hangul are taller."
   (setq-local truncate-lines t)
   (setq-local buffer-undo-list t)                 ; no undo of redraws
   ;; The tab line holds the column headings (it never scrolls), so the header
-  ;; line under it can pin the search line.  It looks like a header line, and
+  ;; line under it can pin the searchbar.  It looks like a header line, and
   ;; `global-tab-line-mode' must not take it.  The status is in the mode line.
   (setq-local tab-line-exclude t)
   (setq-local tab-line-format '(:eval (nvemacs--headings)))
@@ -3182,7 +3182,7 @@ apart.  That is compared in pixels, since rows with Hangul are taller."
 ;; Emacs keeps point on screen, so a scrolled window drags point along. In
 ;; most Emacs lists the line at point IS the selection, and scrolling changes
 ;; it. Here it must not: someone reading a note can scroll
-;; the list to look at other titles. So the notelist holds two things:
+;; the notelist to look at other titles. So the notelist holds two things:
 ;;   the selection  `nvemacs--selected-id', which keys and clicks move;
 ;;   the view       the window's scroll position, which the scroll bar, wheel
 ;;                  and trackpad move.
@@ -3198,11 +3198,11 @@ apart.  That is compared in pixels, since rows with Hangul are taller."
 
 (defconst nvemacs--typing-commands
   '(self-insert-command yank delete-backward-char backward-kill-word org-self-insert-command)
-  "Commands that edit the search line from anywhere in the list.")
+  "Commands that edit the searchbar from anywhere in the notelist.")
 
 (defun nvemacs--selection ()
   "Return the id of the selected note, or nil.
-While the list's window is selected and its view is on the selection,
+While the notelist's window is selected and its view is on the selection,
 that is the row at point.  Otherwise point may have been dragged by a
 scroll, and the remembered note counts."
   (if (or nvemacs--view-free (not (eq (window-buffer) (current-buffer))))
@@ -3210,7 +3210,7 @@ scroll, and the remembered note counts."
     (and (not (nvemacs--in-query-p)) (nvemacs--row-id))))
 
 (defun nvemacs--on-search-line-p ()
-  "Return non-nil if nothing is selected: commands act from the search line."
+  "Return non-nil if nothing is selected: commands act from the searchbar."
   (if (or nvemacs--view-free (not (eq (window-buffer) (current-buffer))))
       (null nvemacs--selected-id)
     (nvemacs--in-query-p)))
@@ -3246,7 +3246,7 @@ Moving point to a partly shown line would make Emacs scroll."
 
 (defun nvemacs--view-settle ()
   "Keep the selection after the view moved.
-If the selected row, or with none the search line, is on screen, the
+If the selected row, or with none the searchbar, is on screen, the
 cursor goes back to it.  Otherwise the view is free of the selection."
   (let* ((id nvemacs--selected-id)
          (home (if id (nvemacs--row-pos id) (marker-position nvemacs--query-start)))
@@ -3319,19 +3319,19 @@ and with nothing selected nothing is marked."
         (and p (cons p (save-excursion (goto-char p) (line-beginning-position 2)))))
     (cons (line-beginning-position) (line-beginning-position 2))))
 
-;;;; The pinned search line
+;;;; The pinned searchbar
 ;;
-;; The search line is the buffer's first line, so it scrolls with the rows.
+;; The searchbar is the buffer's first line, so it scrolls with the rows.
 ;; While a window has scrolled it off, that window's header line shows a
 ;; read-only copy in the same place on screen.  The real line stays the one
-;; that is edited: typing moves point there, and the list comes back to it.
+;; that is edited: typing moves point there, and the notelist comes back to it.
 ;; It is a window parameter because two frames can be scrolled differently.
 
 (defconst nvemacs--pin-format '(:eval (nvemacs--pinned-search))
-  "A window's header line while its search line is scrolled off.")
+  "A window's header line while its searchbar is scrolled off.")
 
 (defun nvemacs--pinned-search ()
-  "Return the search line as header-line text.
+  "Return the searchbar as header-line text.
 It keeps the line's faces, over the normal text's rather than the
 header line's, and fills the row."
   (let ((text (string-replace
@@ -3343,11 +3343,11 @@ header line's, and fills the row."
     (concat text (propertize " " 'face 'default 'display '(space :align-to right)))))
 
 (defun nvemacs--pinned-p (win)
-  "Return non-nil if WIN's header line holds the pinned search line."
+  "Return non-nil if WIN's header line holds the pinned searchbar."
   (eq (window-parameter win 'header-line-format) nvemacs--pin-format))
 
 (defun nvemacs--pin-wanted-p (win &optional start)
-  "Return non-nil if WIN shows the list from START, past its search line.
+  "Return non-nil if WIN shows the notelist from START, past its searchbar.
 START defaults to the window's start."
   (let ((list (get-buffer nvemacs--buffer-name)))
     (and (eq (window-buffer win) list)
@@ -3355,15 +3355,15 @@ START defaults to the window's start."
            (and rows (>= (or start (window-start win)) rows))))))
 
 (defun nvemacs--pin-sync (win)
-  "Show or hide the pinned search line in WIN, as its scroll position needs.
+  "Show or hide the pinned searchbar in WIN, as its scroll position needs.
 A `pre-redisplay-functions' entry while nvEmacs runs.  It is global so
-that the copy also leaves a window that stops showing the list."
+that the copy also leaves a window that stops showing the notelist."
   (let ((want (nvemacs--pin-wanted-p win)))
     (unless (eq (and want t) (nvemacs--pinned-p win))
       (set-window-parameter win 'header-line-format (and want nvemacs--pin-format)))))
 
 (defun nvemacs--pin-refresh (win)
-  "Bring WIN's pinned search line up to date and draw it."
+  "Bring WIN's pinned searchbar up to date and draw it."
   (when (window-live-p win)
     (nvemacs--pin-sync win)
     (force-window-update win)))
@@ -3376,18 +3376,19 @@ change the window being drawn, so the change waits for a timer."
     (run-at-time 0 nil #'nvemacs--pin-refresh win)))
 
 (defun nvemacs--pinned-click (event)
-  "Go to the search line after a click on its pinned copy in EVENT."
+  "Go to the searchbar after a click on its pinned copy in EVENT."
   (interactive "e")
   (select-window (posn-window (event-start event)))
   (nvemacs--focus-query))
 
-(defvar nvemacs--away nil "Non-nil once the cursor left the list for another window.")
+(defvar nvemacs--away nil
+  "Non-nil once the cursor left the notelist for another window.")
 
 (defun nvemacs--selection-changed (win)
-  "Rescan the folders when the cursor comes back to the list.
+  "Rescan the folders when the cursor comes back to the notelist.
 This is a buffer-local `window-selection-change-functions' of
 *nvEmacs*; WIN is its window, just selected or deselected.  Coming back
-to the list from another window (a note, F8, a click) rescans the
+to the notelist from another window (a note, F8, a click) rescans the
 folders at the next idle moment: another program may have rewritten a
 note in place while Emacs kept focus, which no folder event reports.  A
 trip to the minibuffer does not count."
@@ -3405,7 +3406,7 @@ trip to the minibuffer does not count."
                                                   (line-end-position))))
 
 (defun nvemacs--in-query-p (&optional pos)
-  "Return non-nil if POS, by default point, is on the search line."
+  "Return non-nil if POS, by default point, is on the searchbar."
   (let ((pos (or pos (point))))
     (and nvemacs--query-start           ; nil while the buffer is being set up
          (>= pos nvemacs--query-start)
@@ -3416,7 +3417,7 @@ trip to the minibuffer does not count."
   (if nvemacs--selected-title nvemacs--typed (nvemacs--query)))
 
 (defun nvemacs--replace-query (text)
-  "Replace the search line's text with TEXT without starting a search."
+  "Replace the searchbar's text with TEXT without starting a search."
   (let ((inhibit-read-only t) (nvemacs--inhibit-search t))
     (save-excursion
       (goto-char nvemacs--query-start)
@@ -3424,13 +3425,13 @@ trip to the minibuffer does not count."
       (insert text))))
 
 (defun nvemacs--restore-typed ()
-  "Put the typed search back on the search line."
+  "Put the typed search back on the searchbar."
   (when nvemacs--selected-title
     (setq nvemacs--selected-title nil)
     (nvemacs--replace-query (or nvemacs--typed ""))))
 
 (defun nvemacs--show-selected-title ()
-  "Show the title of the row at point on the search line.
+  "Show the title of the row at point on the searchbar.
 Run after each command.  When point is not on a row, restore the typed
 search (Notational Velocity's behaviour)."
   (let ((id (nvemacs--selection)))
@@ -3441,7 +3442,7 @@ search (Notational Velocity's behaviour)."
      ((null id) (nvemacs--restore-typed)))))
 
 (defun nvemacs--put-selected-title (id)
-  "Show note ID's title on the search line in place of the typed search.
+  "Show note ID's title on the searchbar in place of the typed search.
 Only the match (bold) part: a paragraph-long title would fill the search
 line."
   (let ((title (caar (sqlite-select (nvemacs--db) "SELECT title FROM meta WHERE id = ?" (list id)))))
@@ -3450,7 +3451,7 @@ line."
     (setq nvemacs--selected-title id)))
 
 (defun nvemacs--pre-command ()
-  "Make typing anywhere in the list edit the search line.
+  "Make typing anywhere in the notelist edit the searchbar.
 Run before each command.  If a query-editing command runs while point
 is on the result rows, move point to the end of the query.  While a
 selected title is shown, typing or yanking replaces it (a new search);
@@ -3493,7 +3494,7 @@ An `after-change-functions' entry: BEG and END are the new text, and LEN
 the length of the text it replaced.  The search history sees each edit."
   (when (and (not nvemacs--inhibit-search) (nvemacs--in-query-p beg))
     (nvemacs--history-edit (< (- end beg) len))
-    ;; A new search selects nothing: blank the pane at once, so a search
+    ;; A new search selects nothing: blank the notecontent at once, so a search
     ;; with no matches never sits beside an unrelated note.
     (nvemacs--clear-pane)
     (nvemacs--schedule-search)))
@@ -3501,7 +3502,7 @@ the length of the text it replaced.  The search history sees each edit."
 (defun nvemacs--window-size (&optional win)
   "Return (WIDTH . HEIGHT), the body size of WIN in columns and lines.
 WIN defaults to the window showing the current buffer.  Return nil if
-there is no such window.  The pinned search line's row counts as body:
+there is no such window.  The pinned searchbar's row counts as body:
 it comes and goes with scrolling, which is not a new window size."
   (let ((win (or win (get-buffer-window (current-buffer)))))
     (and win (cons (window-body-width win)
@@ -3512,7 +3513,7 @@ it comes and goes with scrolling, which is not a new window size."
 This is a buffer-local `window-size-change-functions'.  When the
 window's size differs from the size the rows were drawn for, the rows
 are laid out again for the new width and the screen fills the new
-height (maximizing the frame must refresh the list)."
+height (maximizing the frame must refresh the notelist)."
   (with-current-buffer (window-buffer win)
     (unless (equal (nvemacs--window-size win) nvemacs--rendered-size)
       (run-at-time 0 nil (lambda () (with-selected-frame (window-frame win)
@@ -3643,7 +3644,7 @@ settings.eld instead."
 
 (defvar-local nvemacs--sort-keys nil
   "Hash table ID -> sort key of every listed note, once its order is known.
-nil while the list is read newest first, a screenful at a time.")
+nil while the notelist is read newest first, a screenful at a time.")
 
 (defvar-local nvemacs--rest nil
   "Ids of the listed notes not drawn yet, in list order.
@@ -3764,7 +3765,7 @@ Hangul narrower than the 2 columns `string-width' counts)."
   (if (eq (cdr nvemacs--sort) 'asc) "▲" "▼"))
 
 (defun nvemacs--heading (column)
-  "Return the heading of COLUMN, with a triangle if the list is sorted by it."
+  "Return the heading of COLUMN, with a triangle if the notelist sorts by it."
   (propertize (concat (pcase column
                         ('title "Title") ('tags "Tags") ('created " Created")
                         ('added "Added") ('modified "Modified"))
@@ -3965,7 +3966,7 @@ That is a fixed width, else one per `nvemacs-notelist-remember-widths'."
 
 (defun nvemacs--notelist-redraw ()
   "Draw the shown rows again with the current widths.
-The selected row and the first visible line are kept (the list never
+The selected row and the first visible line are kept (the notelist never
 jumps to the first row)."
   (let* ((ids (copy-sequence nvemacs--shown))
          (wins (get-buffer-window-list (current-buffer) nil t))
@@ -4078,10 +4079,11 @@ Each entry is ID -> (TITLE MTIME PREVIEW CREATED CGUESS TAGS-TEXT ADDED CWALL),
 read a batch at a time (two queries per row cost ~65 ms of a 4,783-row
 redraw, measured 2026-11-20).  With TAGS nil, no tags are read.  A
 note's tags are listed file tags first, as `nvemacs--tags-text' does,
-or alphabetized while the list is sorted by tags, so a row's place
+or alphabetized while the notelist is sorted by tags, so a row's place
 makes sense."
   (let ((h (make-hash-table :size (max 1 (length ids))))
-        ;; Only a list ordered by tags: the kept copy is always newest first.
+        ;; Only a notelist ordered by tags: the kept copy is always newest
+        ;; first.
         (tag-order (if (and nvemacs--sort-keys (eq (car nvemacs--sort) 'tags))
                        "folded, rowid"
                      "kind = 'section', rowid")))
@@ -4107,7 +4109,7 @@ A newline does that for the other rows, but the last row has none.  It
 stops a pixel short so the end of the row stays on screen.")
 
 (defun nvemacs--row-text (id row layout)
-  "The list line of note ID: its cells for LAYOUT, from ROW.
+  "The notelist line of note ID: its cells for LAYOUT, from ROW.
 ROW is as `nvemacs--row-data' returns it."
   (propertize (concat (mapconcat (lambda (e) (nvemacs--cell e id row)) layout "")
                       nvemacs--row-fill "\n")
@@ -4119,10 +4121,10 @@ ROW is as `nvemacs--row-data' returns it."
     (delete-region nvemacs--rows-start (point-max))
     (setq nvemacs--shown nil nvemacs--shown-set nil)))
 
-;; The list ends at its last row: a newline there would be a blank line the
+;; The notelist ends at its last row: a newline there would be a blank line the
 ;; cursor and the mouse could land on, with no note selected.
 ;; Every row is drawn with its newline, so code that adds or removes rows opens
-;; the end of the list first and closes it after.
+;; the end of the notelist first and closes it after.
 
 (defun nvemacs--rows-open ()
   "Give the last row its newline back, before rows are added or removed."
@@ -4150,7 +4152,7 @@ ROW is as `nvemacs--row-data' returns it."
 ;;;; Updating rows in place
 ;;
 ;; A save, a tag edit or a background reconcile changes a few index
-;; entries; the list shows them by moving or replacing those rows only.
+;; entries; the notelist shows them by moving or replacing those rows only.
 ;; Redrawing every listed row (up to all notes, ~365 ms for 4,783) after
 ;; each 1 s auto-save is what stalled typing.
 
@@ -4258,8 +4260,8 @@ Return the list of (OLD . NEW) whose row moved or went."
 
 (defun nvemacs--list-update (changes &optional patch-kept)
   "Show CHANGES ((OLD-ID . NEW-ID) ...) in *nvEmacs* without redrawing it:
-see `nvemacs--rows-apply'.  Point, and windows showing the list, stay on
-the note they were on; the search line follows a selected note's title.
+see `nvemacs--rows-apply'.  Point, and windows showing the notelist, stay on
+the note they were on; the searchbar follows a selected note's title.
 PATCH-KEPT non-nil (a save or tag edit made in Emacs): the kept list is
 patched the same way; otherwise it is let go."
   (nvemacs--kept-update changes patch-kept)
@@ -4289,7 +4291,7 @@ patched the same way; otherwise it is let go."
                 (nvemacs--sort-keys (nvemacs--list-status terms inc exc))))))))
 
 (defun nvemacs--set-status (fmt &rest args)
-  "Set the list's status text to (format FMT ARGS...) and show it."
+  "Set the notelist's status text to (format FMT ARGS...) and show it."
   (setq nvemacs--status-base (apply #'format fmt args))
   (nvemacs--status-show))
 
@@ -4306,21 +4308,21 @@ patched the same way; otherwise it is let go."
   (force-mode-line-update))
 
 (defvar nvemacs--list-complete nil
-  "Non-nil once a list with no words shows every note it can.")
+  "Non-nil once a notelist with no words shows every note it can.")
 
 (defvar-local nvemacs--list-text nil
-  "The search the list was last drawn for, as typed.
-A rejected search leaves the list, and this, as they were.")
+  "The search the notelist was last drawn for, as typed.
+A rejected search leaves the notelist, and this, as they were.")
 
 (defvar-local nvemacs--syntax-said nil
   "The search whose Boolean message was shown last.
-The list redraws for many reasons; the message shows once per search.")
+The notelist redraws for many reasons; the message shows once per search.")
 
 (defvar nvemacs--usage-section nil
-  "The USAGE.txt section the last Boolean message pointed to, or nil.
+  "The USAGE.org section the last Boolean message pointed to, or nil.
 `nvemacs-usage' opens there.  A search that runs without one clears it.")
 
-(defconst nvemacs--usage-pointer "See \"Boolean search\" in USAGE.txt (M-x nvemacs-usage)"
+(defconst nvemacs--usage-pointer "See \"Boolean search\" in USAGE.org (M-x nvemacs-usage)"
   "Where the Boolean messages send the user.")
 
 (defun nvemacs--query-check (query)
@@ -4331,7 +4333,7 @@ The parse state of the search being shown is left as it was."
     nvemacs--query-syntax))
 
 (defun nvemacs--list-query ()
-  "The search the list shows: the typed one, unless it was rejected."
+  "The search the notelist shows: the typed one, unless it was rejected."
   (let ((text (nvemacs--search-text)))
     (if (plist-get (nvemacs--query-check text) :rejected)
         (or nvemacs--list-text "")
@@ -4341,7 +4343,7 @@ The parse state of the search being shown is left as it was."
   "Say in the echo area why a search with groups did not do what was typed.
 KIND is a `nvemacs--query-syntax' value, `empty' or `no-note'.  The
 messages do not quote the search, which can be longer than the echo
-area; they state the rule, and every one points to USAGE.txt, where
+area; they state the rule, and every one points to USAGE.org, where
 `nvemacs-usage' then opens."
   (setq nvemacs--usage-section "Boolean search")
   (let ((message-log-max nil))         ; the echo area only
@@ -4366,7 +4368,7 @@ area; they state the rule, and every one points to USAGE.txt, where
 
 (defun nvemacs--search ()
   "Run the current query in the current sort; the selection survives it.
-A search rejected for its groups does not run: the list stays as it
+A search rejected for its groups does not run: the notelist stays as it
 was, and the echo area says why, once for each search.  One that runs
 with a warning says so too."
   (let* ((text (nvemacs--search-text))
@@ -4505,7 +4507,7 @@ is pressed."
 ;; Once growth has listed every note (empty search, no tag filter), a copy
 ;; of the rows is kept in a hidden buffer. Clearing a later search puts the
 ;; copy back -- every row at once, about the cost of one screen (6.6 ms for
-;; 4,783 rows in batch) -- instead of growing the list again over a minute
+;; 4,783 rows in batch) -- instead of growing the notelist again over a minute
 ;; or more of pauses. The copy is used only while it is right: the index
 ;; generation, the column layout, the title match width and the preview
 ;; setting must be those it was drawn for. A save or tag edit made in Emacs
@@ -4519,7 +4521,7 @@ is pressed."
   (caar (sqlite-select (nvemacs--db) "SELECT value FROM info WHERE key = 'generation'")))
 
 (defun nvemacs--list-key (layout)
-  "Return what a list drawn now with LAYOUT depends on.
+  "Return what a notelist drawn now with LAYOUT depends on.
 A kept list is valid only while this key stays the same."
   (list (nvemacs--generation) layout nvemacs-title-match-width nvemacs-notelist-preview))
 
@@ -4536,7 +4538,7 @@ A kept list is valid only while this key stays the same."
 (defun nvemacs--keep-list ()
   "Keep a copy of the rows of the current list buffer.
 Called when every note is listed, newest first.  Nothing is copied if
-the kept copy is already this list."
+the kept copy is already this notelist."
   (unless (nvemacs--kept-valid-p nvemacs--layout)
     (let ((src (current-buffer)) (start (marker-position nvemacs--rows-start)) (end (point-max))
           (shown nvemacs--shown) (layout nvemacs--layout))
@@ -4597,7 +4599,7 @@ behind), patch it like the visible list; otherwise let it go."
     s))
 
 (defun nvemacs--landing-status (&optional inc exc)
-  "Return the header line of a list without text terms.
+  "Return the header line of a notelist without text terms.
 It reads N of TOTAL newest notes, or of the notes matching the search
 filters INC and EXC."
   (let ((filter (nvemacs--tag-filter inc exc)))
@@ -4625,7 +4627,7 @@ filters INC and EXC."
          (format " · %d not indexed" (length nvemacs--skipped)) ""))))
 
 (defun nvemacs--grow ()
-  "Append the next screenful of notes below the list.
+  "Append the next screenful of notes below the notelist.
 Return the number of rows added, or nil when there is nothing to do
 \(every note listed, or a key was pressed while matches were read)."
   (pcase-let ((`(,terms ,inc ,exc) (nvemacs--parse-query (nvemacs--list-query))))
@@ -4659,19 +4661,19 @@ Return the number of rows added, or nil when there is nothing to do
             nil)))))))
 
 (defconst nvemacs--grow-margin 3
-  "Rows from the end of the list at which the next screenful loads at once.")
+  "Rows from the notelist's end at which the next screenful loads at once.")
 
 (defun nvemacs--grow-near-bottom ()
   "Load more rows now if the cursor is close to the last row.
 Waiting for idle time would stop the cursor at the end of what is drawn.
-`nvemacs-grow-delay' nil keeps the list at one screenful."
+`nvemacs-grow-delay' nil keeps the notelist at one screenful."
   (when (and nvemacs-grow-delay nvemacs--shown (not (nvemacs--in-query-p))
              (save-excursion (forward-line nvemacs--grow-margin) (eobp)))
     (nvemacs--grow)))
 
 (defun nvemacs--grow-tick ()
-  "Grow the list by one step while the cursor is in it.
-Run from an idle timer.  The list does not grow beside a note being
+  "Grow the notelist by one step while the cursor is in it.
+Run from an idle timer.  The notelist does not grow beside a note being
 typed in: that gave each save more rows to redraw.  If it grew, arm the
 next step for `nvemacs-grow-delay' more seconds of the same idle
 period; an idle timer fires only once per idle period, hence the
@@ -4685,12 +4687,12 @@ chain."
                                  nil #'nvemacs--grow-tick)))))
 
 (defun nvemacs--grow-enable ()
-  "Start the idle timer that grows the list of newest notes."
+  "Start the idle timer that grows the notelist of newest notes."
   (unless (or nvemacs--grow-timer (null nvemacs-grow-delay))
     (setq nvemacs--grow-timer (run-with-idle-timer nvemacs-grow-delay t #'nvemacs--grow-tick))))
 
 (defun nvemacs--grow-disable ()
-  "Stop the idle timers that grow the list."
+  "Stop the idle timers that grow the notelist."
   (dolist (tm (list nvemacs--grow-timer nvemacs--grow-chain)) (when tm (cancel-timer tm)))
   (setq nvemacs--grow-timer nil nvemacs--grow-chain nil))
 
@@ -4720,7 +4722,7 @@ chain."
 
 (defun nvemacs--match-pairs (terms filter column &optional titles)
   "Return every note matching TERMS and tag FILTER, as ((ID KEY) ...).
-KEY is the note's sort key for COLUMN, and the list is newest first.
+KEY is the note's sort key for COLUMN, and the notelist is newest first.
 With TITLES, only notes whose title matches.  Text searches read in
 adaptive slices; if a key is pressed before the last one, return
 `interrupted'."
@@ -4868,7 +4870,7 @@ TERMS, INC and EXC are the parsed search."
 
 (defun nvemacs--search-sorted ()
   "Run the current query in a column sort.
-Every match is found and ordered before the list changes.  A key
+Every match is found and ordered before the notelist changes.  A key
 pressed meanwhile leaves the old list up, and the search runs again."
   (setq nvemacs--rendered-size (nvemacs--window-size))
   (nvemacs--ensure-match-width)
@@ -4913,7 +4915,7 @@ pressed meanwhile leaves the old list up, and the search runs again."
     (let ((p (nvemacs--row-pos id))) (when p (goto-char p)))))
 
 (defun nvemacs--sort-apply ()
-  "Redraw the list in the current sort and go to the selected note.
+  "Redraw the notelist in the current sort and go to the selected note.
 A new order makes a scrolled view meaningless.  A window in another
 frame stays on the note it was on."
   (let* ((id (nvemacs--selection))
@@ -4948,13 +4950,13 @@ frame stays on the note it was on."
             (cons 'modified 'desc)))))
 
 (defun nvemacs--sort-set (sort)
-  "Make SORT, (COLUMN . DIRECTION), the list's sort, and remember it."
+  "Make SORT, (COLUMN . DIRECTION), the notelist's sort, and remember it."
   (setq nvemacs--sort sort)
   (nvemacs--state-write (cons (cons 'sort sort) (assq-delete-all 'sort (nvemacs--state-read))))
   (with-current-buffer nvemacs--buffer-name (nvemacs--sort-apply)))
 
 (defun nvemacs--sort-by (column command)
-  "Sort by COLUMN for COMMAND; if the list already is, reverse it.
+  "Sort by COLUMN for COMMAND; if the notelist already is, reverse it.
 A new column starts A to Z (title, tags) or newest first (dates)."
   (nvemacs--notelist-check command)
   (nvemacs--sort-set
@@ -5050,7 +5052,7 @@ the standard order."
     order))
 
 (defun nvemacs--columns-redraw ()
-  "Draw the list again with the current columns."
+  "Draw the notelist again with the current columns."
   (with-current-buffer nvemacs--buffer-name
     (nvemacs--notelist-redraw)
     (nvemacs--status-show)
@@ -5150,18 +5152,20 @@ The search history sees the deleted text as a search cleared."
 ;;;; Layout
 ;;
 ;; After `nvemacs' the frame belongs to nvEmacs. It shows one of three
-;; arrangements: `side' (list left, note pane right), `stacked' (list top,
-;; note pane below) or `list' (list only; a note then takes the whole frame).
+;; arrangements: `side' (notelist left, notecontent right), `stacked' (notelist
+;; top, notecontent below) or `list' (notelist only; a note then takes the whole
+;; frame).
 ;; State lives in frame parameters, so each frame is independent:
 ;;   nvemacs-active    non-nil while nvEmacs owns the frame
 ;;   nvemacs-l0        window configuration from before `nvemacs'
 ;;   nvemacs-override  nil (auto) or a forced arrangement (C-c C-v)
-;;   nvemacs-temp      non-nil: `stacked' opened by C-o from `list'
+;;   nvemacs-temp      non-nil: `stacked' opened from `list' for the home
+;;                     page or USAGE.org
 ;;   nvemacs-current   arrangement currently applied
 ;;   nvemacs-l1        (CONFIG . NOTE) saved when a note took the frame
 
 (defcustom nvemacs-preview-delay 0.2
-  "Idle seconds on a row before its note is previewed in the note pane."
+  "Idle seconds on a row before its note is previewed in the notecontent."
   :type 'number
   :package-version '(nvemacs . "0.0.2"))
 
@@ -5171,7 +5175,7 @@ The search history sees the deleted text as a search cleared."
   :package-version '(nvemacs . "0.0.2"))
 
 (defcustom nvemacs-notecontent-min-width 80
-  "Narrowest useful note pane, in columns (`fill-column' + 10)."
+  "Narrowest useful notecontent, in columns (`fill-column' + 10)."
   :type 'integer
   :package-version '(nvemacs . "0.0.2"))
 
@@ -5181,33 +5185,23 @@ The search history sees the deleted text as a search cleared."
   :package-version '(nvemacs . "0.0.2"))
 
 (defcustom nvemacs-notecontent-min-lines 20
-  "Shortest useful note pane, in lines (stacked arrangement)."
+  "Shortest useful notecontent, in lines (stacked arrangement)."
   :type 'integer
-  :package-version '(nvemacs . "0.0.2"))
-
-(defcustom nvemacs-other-window-action 'pane
-  "What `nvemacs-note-open-other-window' does.
-\\<nvemacs-mode-map>In the notelist that is \\[nvemacs-note-open-other-window].
-`pane' opens the note in the note pane and moves the cursor there (in
-the list-only arrangement it opens a temporary stacked pane; with a
-prefix argument the cursor stays in the list).  `open' acts like
-\\[nvemacs-note-open]."
-  :type '(choice (const pane) (const open))
   :package-version '(nvemacs . "0.0.2"))
 
 (defcustom nvemacs-return-layout 'rebuild
   "What `nvemacs-searchbar-return' does after the frame is rearranged.
 `rebuild' restores the nvEmacs arrangement of windows; `respect' leaves
-your windows as they are and only shows the list."
+your windows as they are and only shows the notelist."
   :type '(choice (const rebuild) (const respect))
   :package-version '(nvemacs . "0.0.2"))
 
 (defcustom nvemacs-searchbar-return-shows 'typed
-  "What the search line shows after `nvemacs-searchbar-return'.
-`typed' shows the search you typed.  With nothing typed, the note pane
-clears too, so an empty search line never sits beside a note.
+  "What the searchbar shows after `nvemacs-searchbar-return'.
+`typed' shows the search you typed.  With nothing typed, the notecontent
+clears too, so an empty searchbar never sits beside a note.
 `typed-or-title' shows the search you typed.  With nothing typed, the
-note stays selected and the search line shows its title.
+note stays selected and the searchbar shows its title.
 `title' keeps the note selected and shows its title, even over a typed
 search, as Notational Velocity does.
 While a title is shown, typing starts a new search and DEL brings back
@@ -5219,8 +5213,8 @@ the search you typed."
 (defconst nvemacs--homepage-name "*nvEmacs home*")
 (defconst nvemacs--history-name "*nvEmacs history*" "The search history view.")
 (defconst nvemacs--history-entry-name "*nvEmacs history entry*"
-  "The note pane's view of one history entry.")
-(defvar-local nvemacs--previewed nil "Path last shown in the note pane.")
+  "The notecontent's view of one history entry.")
+(defvar-local nvemacs--previewed nil "Path last shown in the notecontent.")
 (defvar-local nvemacs--preview-timer nil)
 (defvar-local nvemacs--owned nil
   "Non-nil in a note buffer that nvEmacs created (it was not open before).")
@@ -5297,9 +5291,10 @@ started goes (it is not kept)."
 
 (defcustom nvemacs-default-arrangement 'stacked
   "Arrangement nvEmacs uses when the frame is big enough for it.
-`stacked' puts the search line over the list over the note; `side' puts
-the note to the right of the list.  If the frame does not fit this
-arrangement, the other one is tried, then the list alone.
+`stacked' puts the searchbar over the notelist over the notecontent;
+`side' puts the notecontent to the right of the notelist.  If the frame
+does not fit this arrangement, the other one is tried, then the
+notelist alone.
 \\<nvemacs-mode-map>\\[nvemacs-layout-cycle] overrides it per frame."
   :type '(choice (const stacked) (const side))
   :package-version '(nvemacs . "0.0.2"))
@@ -5318,17 +5313,17 @@ arrangement, the other one is tried, then the list alone.
 
 (defun nvemacs--arrangement (&optional frame)
   "Return the arrangement of FRAME, forced or automatic.
-A forced one comes from `nvemacs-layout-cycle'.  The temporary pane of
-`nvemacs-note-open-other-window' turns `list' into `stacked'."
+A forced one comes from `nvemacs-layout-cycle'.  The temporary notecontent of
+the home page or USAGE.org turns `list' into `stacked'."
   (let ((base (or (nvemacs--fparam 'nvemacs-override frame) (nvemacs--auto-arrangement frame))))
     (if (and (eq base 'list) (nvemacs--fparam 'nvemacs-temp frame)) 'stacked base)))
 
 (defun nvemacs--list-window (&optional frame)
-  "Return the window of FRAME that shows the list, or nil."
+  "Return the window of FRAME that shows the notelist, or nil."
   (get-buffer-window nvemacs--buffer-name (or frame (selected-frame))))
 
 (defun nvemacs--note-window (&optional frame)
-  "Return the note pane of FRAME, or nil."
+  "Return the notecontent of FRAME, or nil."
   (cl-find-if (lambda (w) (window-parameter w 'nvemacs-note))
               (window-list (or frame (selected-frame)) 'nomini)))
 
@@ -5358,7 +5353,7 @@ A forced one comes from `nvemacs-layout-cycle'.  The temporary pane of
                   (propertize msg 'face 'shadow)))))))
 
 (defun nvemacs--setup-note-window (win buffer)
-  "Make WIN the note pane and show BUFFER in it.
+  "Make WIN the notecontent and show BUFFER in it.
 With BUFFER nil, show the home page if it is up in WIN's frame, else
 the \"No note selected\" placeholder."
   (set-window-parameter win 'nvemacs-note t)
@@ -5367,7 +5362,7 @@ the \"No note selected\" placeholder."
     (unless shown (nvemacs--draw-placeholder))))
 
 (defun nvemacs--apply-layout (&optional frame)
-  "Lay out FRAME in its arrangement, keeping the note shown in the pane."
+  "Lay out FRAME in its arrangement, keeping the note shown in the notecontent."
   (let* ((frame (or frame (selected-frame)))
          (arr (nvemacs--arrangement frame))
          (nw (nvemacs--note-window frame))
@@ -5389,7 +5384,7 @@ the \"No note selected\" placeholder."
   (nvemacs--sweep))
 
 (defun nvemacs--show-in-pane (path &optional select)
-  "Show the note at PATH in the note pane; SELECT moves the cursor there.
+  "Show the note at PATH in the notecontent; SELECT moves the cursor there.
 Without SELECT this is a preview (see `nvemacs--visit').  The note it
 replaces is closed if nvEmacs opened it and it is unmodified."
   (let ((nw (nvemacs--note-window)))
@@ -5404,7 +5399,7 @@ replaces is closed if nvEmacs opened it and it is unmodified."
 (defvar-local nvemacs--on-row nil "Non-nil if point was on a result row after the last command.")
 
 (defun nvemacs--clear-pane ()
-  "Show \"No note selected\" in the note pane (nothing is selected).
+  "Show \"No note selected\" in the notecontent (nothing is selected).
 The home page stays while it is up: only selecting or opening a note
 ends it."
   (let ((nw (nvemacs--note-window)))
@@ -5415,19 +5410,19 @@ ends it."
       (nvemacs--sweep))))
 
 (defun nvemacs--preview-now ()
-  "Show the selected note in the note pane.
-The pane follows the SELECTED ROW: with none, nothing is previewed (no
-note is selected at start), and scrolling the list changes nothing."
+  "Show the selected note in the notecontent.
+The notecontent follows the SELECTED ROW: with none, nothing is previewed (no
+note is selected at start), and scrolling the notelist changes nothing."
   (let ((nw (nvemacs--note-window)))
     (when (and nw (nvemacs--selection))
       (let ((path (nvemacs--target-path)))
-        ;; Compare with what the pane shows now, not with the last path
+        ;; Compare with what the notecontent shows now, not with the last path
         ;; previewed: the sweep may have closed it.
         (unless (or (null path) (eq (window-buffer nw) (find-buffer-visiting path)))
           (nvemacs--show-in-pane path))))))
 
 (defun nvemacs--schedule-preview ()
-  "Preview the selected row in the note pane after `nvemacs-preview-delay'."
+  "Preview the selected row in the notecontent after `nvemacs-preview-delay'."
   (when (and (nvemacs--note-window) (eq major-mode 'nvemacs-mode))
     (when nvemacs--preview-timer (cancel-timer nvemacs--preview-timer))
     (let ((buf (current-buffer)))
@@ -5439,16 +5434,16 @@ note is selected at start), and scrolling the list changes nothing."
                  (with-current-buffer buf (nvemacs--preview-now)))))))))
 
 (defun nvemacs--post-command ()
-  "Selected title on the search line, then live preview.
-Moving from a row onto the search line deselects and blanks the pane,
+  "Selected title on the searchbar, then live preview.
+Moving from a row onto the searchbar deselects and blanks the notecontent,
 except when returning from a note with `nvemacs-searchbar-return': that
 note stays shown."
-  ;; With no rows, the empty line under the search line is not a place to be.
+  ;; With no rows, the empty line under the searchbar is not a place to be.
   (when (and nvemacs--query-start (null nvemacs--shown) (not (nvemacs--in-query-p)))
     (goto-char nvemacs--query-start)
     (end-of-line))
   ;; The end of the last row is at the window's right edge, where Emacs would
-  ;; scroll the list sideways.  M-> and C-n past the end land there.
+  ;; scroll the notelist sideways.  M-> and C-n past the end land there.
   (when (and nvemacs--shown (eobp)) (goto-char (line-beginning-position)))
   (nvemacs--selection-update)
   (let ((on-row (not (nvemacs--on-search-line-p))))
@@ -5473,11 +5468,11 @@ note stays shown."
 ;; within the conventions.
 ;;
 ;; Background: `C-c C-]' was chosen because Org leaves it free, so the
-;; same key exits nvEmacs from the list and from an Org note.  Markdown
+;; same key exits nvEmacs from the notelist and from an Org note.  Markdown
 ;; mode may bind it (believed, not checked: 2026-11-25 review of
 ;; public-v0.0.5), and any other major mode could.  Options: a punctuation
 ;; key such as `C-c ]', binding only where the major mode leaves the key
-;; free, or leaving exit to the list and C-x C-c.  The search buffer's map
+;; free, or leaving exit to the notelist and C-x C-c.  The search buffer's map
 ;; (`nvemacs-mode-map') is a major-mode map, so `C-c C-]' is fine there.
 (defvar-keymap nvemacs-note-mode-map
   :doc "Keys in the notes nvEmacs shows."
@@ -5486,21 +5481,38 @@ note stays shown."
 
 (define-minor-mode nvemacs-note-mode
   "Buffer-local mode in the notes nvEmacs shows.
-\\<nvemacs-note-mode-map>\\[nvemacs-searchbar-return] returns to the list, \\[nvemacs-quit] exits nvEmacs.
+\\<nvemacs-note-mode-map>\\[nvemacs-searchbar-return] returns to the notelist, \\[nvemacs-quit] exits nvEmacs.
 nvEmacs turns the mode off in every buffer when it exits."
   :lighter " nv"
   (if nvemacs-note-mode
       (add-hook 'kill-buffer-hook #'nvemacs--note-killed nil t)
     (remove-hook 'kill-buffer-hook #'nvemacs--note-killed t)))
 
+(defvar nvemacs--open-full-frame nil
+  "Non-nil while `nvemacs-note-open-full-frame' runs: the note takes the frame.")
+
 (defun nvemacs-note-open ()
   "Open the selected note, with the cursor in it.
-The note opens in the note pane or, in the list-only arrangement, takes
-over the frame.  On an empty search line, start an empty note; when
+The note opens in the notecontent or, in the list-only arrangement, takes
+over the frame.  On an empty searchbar, start an empty note; when
 nothing matches, create a note named after the search.  A search with
 parentheses names no note, and a rejected one or one with an empty group
 opens nothing: the echo area says why."
   (interactive)
+  (nvemacs--note-open-1 'nvemacs-note-open))
+
+(defun nvemacs-note-open-full-frame ()
+  "Open the selected note in the whole frame, with the cursor in it.
+\\<nvemacs-mode-map>As \\[nvemacs-note-open] does, on the searchbar too, but the note takes
+the frame whatever the arrangement.  The frame is then yours to split or
+change; `nvemacs-searchbar-return' brings back the layout it left, as
+killing the note does."
+  (interactive)
+  (let ((nvemacs--open-full-frame t))
+    (nvemacs--note-open-1 'nvemacs-note-open-full-frame)))
+
+(defun nvemacs--note-open-1 (command)
+  "Open the selected note, or start one, for COMMAND."
   (let* ((path (nvemacs--target-path))
          (typed (and (nvemacs--on-search-line-p) (not nvemacs--selected-title)))
          (syntax (and typed (nvemacs--query-check (nvemacs--search-text)))))
@@ -5517,42 +5529,32 @@ opens nothing: the echo area says why."
      ((and (null path) (null nvemacs--shown))
       (nvemacs-note-new (string-trim (nvemacs--search-text))))
      ((null path)
-      (message "%s" (nvemacs--command-text 'nvemacs-note-open "requires a note's row"
+      (message "%s" (nvemacs--command-text command "requires a note's row"
                                            "Move to a row and then re-run the command")))
      (t (nvemacs--open-path path)))))
 
 (defun nvemacs--open-path (path)
-  "Show PATH in the note pane with the cursor in it, or take the frame."
+  "Show PATH in the notecontent with the cursor in it, or take the frame.
+The note takes the frame in the list-only arrangement, and always for
+`nvemacs-note-open-full-frame'."
   (nvemacs--history-end 'opened)
-  (if (nvemacs--note-window)
+  (if (and (nvemacs--note-window) (not nvemacs--open-full-frame))
       (nvemacs--show-in-pane path t)
     (nvemacs--set-fparam 'nvemacs-homepage-up nil)
     (let ((buf (nvemacs--visit path)))
       (nvemacs--set-fparam 'nvemacs-l1 (cons (current-window-configuration) buf))
       (delete-other-windows)
-      (switch-to-buffer buf))))
+      (switch-to-buffer buf)
+      (when nvemacs--open-full-frame (nvemacs--say-how-to-return)))))
 
-(defun nvemacs-note-open-other-window (&optional stay)
-  "Open the selected note in the note pane and move the cursor there.
-With a prefix argument STAY, the cursor stays in the list.  In the
-list-only arrangement, open a temporary stacked pane, which collapses
-again on `nvemacs-searchbar-return' or when the note is killed.  With
-`nvemacs-other-window-action' set to `open', act like
-`nvemacs-note-open'."
-  (interactive "P")
-  (let ((path (nvemacs--target-path)))
-    (cond
-     ((eq nvemacs-other-window-action 'open) (nvemacs-note-open))
-     ((not path)
-      (message "%s" (nvemacs--command-text 'nvemacs-note-open-other-window
-                                           "requires a note to open, and none is listed"
-                                           "Change the search and then re-run the command")))
-     (t
-      (nvemacs--history-end 'opened)
-      (unless (nvemacs--note-window)
-        (nvemacs--set-fparam 'nvemacs-temp t)
-        (nvemacs--apply-layout))
-      (nvemacs--show-in-pane path (not stay))))))
+(defun nvemacs--say-how-to-return ()
+  "Say in the echo area, not in *Messages*, which keys return to nvEmacs."
+  (let ((keys (mapcar #'key-description
+                      (cl-remove-if (lambda (k) (memq (aref k 0) '(menu-bar tool-bar)))
+                                    (where-is-internal 'nvemacs-searchbar-return))))
+        (message-log-max nil))
+    (when keys
+      (message "%s returns to nvEmacs" (string-join keys " or ")))))
 
 (defun nvemacs--restore-l1-p ()
   "Non-nil if the frame still shows only the note that took it."
@@ -5566,7 +5568,7 @@ again on `nvemacs-searchbar-return' or when the note is killed.  With
     (and lw (if (eq (nvemacs--arrangement) 'list) (= n 1) (and nw (= n 2))))))
 
 (defun nvemacs--focus-query ()
-  "Move the cursor to the end of the search line."
+  "Move the cursor to the end of the searchbar."
   (let ((lw (nvemacs--list-window)))
     (when lw
       (select-window lw)
@@ -5576,7 +5578,7 @@ again on `nvemacs-searchbar-return' or when the note is killed.  With
         (goto-char nvemacs--query-start) (end-of-line)))))
 
 (defun nvemacs--return-typed-empty-p ()
-  "Return non-nil if no search is typed, even with a title on the search line."
+  "Return non-nil if no search is typed, even with a title on the searchbar."
   (with-current-buffer nvemacs--buffer-name
     (string-empty-p (string-trim (or (nvemacs--search-text) "")))))
 
@@ -5596,8 +5598,8 @@ again on `nvemacs-searchbar-return' or when the note is killed.  With
 
 (defun nvemacs--return-note ()
   "Return the id of the note a return comes back from, or nil.
-From the list that is the selected note; from elsewhere, the note in the
-pane or the one that took the frame.  A new note has no id until it is
+From the notelist that is the selected note; from elsewhere, the note in the
+notecontent or the one that took the frame.  A new note has no id until it is
 written, so its waiting edits are written here rather than after the
 return."
   (or (and (eq (current-buffer) (get-buffer nvemacs--buffer-name)) (nvemacs--selection))
@@ -5614,8 +5616,8 @@ return."
 
 (defun nvemacs--return-finish (id)
   "Finish a return as `nvemacs-searchbar-return-shows' says.
-The cursor is on the search line.  ID is the note to go back to, if any:
-on its row the search line shows its title, as on any selected row."
+The cursor is on the searchbar.  ID is the note to go back to, if any:
+on its row the searchbar shows its title, as on any selected row."
   (when (nvemacs--list-window)
     (with-current-buffer nvemacs--buffer-name
       (cond
@@ -5628,7 +5630,7 @@ on its row the search line shows its title, as on any selected row."
 (defun nvemacs-searchbar-return ()
   "Return to nvEmacs from anywhere.
 Suggested global key: F8; `C-c )' in notes nvEmacs opened.
-`nvemacs-searchbar-return-shows' sets what the search line shows then."
+`nvemacs-searchbar-return-shows' sets what the searchbar shows then."
   (interactive)
   (let* ((l1 (nvemacs--restore-l1-p))
          (active (or l1 (nvemacs--fparam 'nvemacs-active)))
@@ -5640,7 +5642,7 @@ Suggested global key: F8; `C-c )' in notes nvEmacs opened.
       (nvemacs--sweep)
       (nvemacs--focus-query))
      (active
-      (when (nvemacs--fparam 'nvemacs-temp)        ; C-o's temporary pane collapses
+      (when (nvemacs--fparam 'nvemacs-temp)        ; a temporary one collapses
         (nvemacs--set-fparam 'nvemacs-temp nil)
         (nvemacs--apply-layout))
       (if (eq nvemacs-return-layout 'rebuild)
@@ -5652,9 +5654,9 @@ Suggested global key: F8; `C-c )' in notes nvEmacs opened.
 
 (defun nvemacs--note-killed ()
   "Tidy up the frame after a note nvEmacs opened is killed.
-In the full-frame case, restore the list; otherwise put \"No note
-selected\" in the note pane.  A temporary pane of
-`nvemacs-note-open-other-window' collapses."
+In the full-frame case, restore the notelist; otherwise put \"No note
+selected\" in the notecontent.  A temporary notecontent, opened from the
+list-only arrangement for the home page or USAGE.org, collapses."
   (let ((buf (current-buffer)) (frame (selected-frame)))
     (cond
      (nvemacs--sweeping nil)              ; nvEmacs closing it: no relayout
@@ -6015,7 +6017,7 @@ goes to the Trash."
 ;;;; Pending edits: a temp file until a save or leaving the note
 ;;
 ;; Auto-save used to write the note itself, so an accidental edit, undone,
-;; left the note with today's date and moved it up the list.  Now edits
+;; left the note with today's date and moved it up the notelist.  Now edits
 ;; wait in a temp file under the data directory.  The note is written by a
 ;; save, by the cursor leaving it, or by exiting nvEmacs, and only if its
 ;; text changed.
@@ -6037,7 +6039,8 @@ A write that brings the text back to TEXT also brings the date back.")
 (defvar-local nvemacs--held nil "Non-nil while this note's edits cannot be written.")
 (defvar-local nvemacs--held-told nil "The reason last shown for holding this note.")
 (defvar-local nvemacs--tags-stay nil
-  "Non-nil after a tag edit from the list: written when the cursor leaves the row.")
+  "Non-nil after a tag edit from the notelist.
+It is written when the cursor leaves the row.")
 (defvar-local nvemacs--sister-held nil
   "(TAGS) waiting to go to this note's sister file, or nil.")
 (defvar-local nvemacs--save-skipped nil
@@ -6310,7 +6313,7 @@ During a minibuffer prompt, that is the buffer the prompt came from."
     (window-buffer (if (window-minibuffer-p w) (or (minibuffer-selected-window) w) w))))
 
 (defun nvemacs--on-row-p (b)
-  "Non-nil if the cursor is in the list, on the row of note buffer B."
+  "Non-nil if the cursor is in the notelist, on the row of note buffer B."
   (let ((list (get-buffer nvemacs--buffer-name)))
     (and list (eq (nvemacs--cursor-buffer) list)
          (with-current-buffer list
@@ -6321,7 +6324,7 @@ During a minibuffer prompt, that is the buffer the prompt came from."
   "Write the notes the cursor has left; run after every command.
 A signal here would make Emacs drop this function from
 `post-command-hook', so errors are only shown."
-  ;; Runs after the list's own hook.  A command reading the minibuffer has
+  ;; Runs after the notelist's own hook.  A command reading the minibuffer has
   ;; not finished yet.
   (when (zerop (minibuffer-depth)) (setq nvemacs--command-here nil))
   ;; A new note saved by hand is kept, even with nothing to write: Emacs
@@ -6481,7 +6484,7 @@ skipped, and left where it is."
 (defun nvemacs-edits-recover ()
   "List notes with unsaved edits left by a crash or forced quit.
 Each can be compared with its note, used or discarded.  Nothing is
-written to a note until you choose.  The list opens in the note pane,
+written to a note until you choose.  The list opens in the notecontent,
 so it does not cover the notelist."
   (interactive)
   (let ((buf (get-buffer-create "*nvEmacs recover*"))
@@ -6745,7 +6748,7 @@ SETTER, the writer for PATH's format, makes them equal."
 (defun nvemacs--tags-stage (path tags)
   "Make TAGS, a list of normalised strings, the file tags of note PATH.
 This is an edit like typing, inline or in a sister file: it is written
-when the cursor leaves the note, or, made from the list, leaves its
+when the cursor leaves the note, or, made from the notelist, leaves its
 row.  In a note you already had open it goes into your buffer for you
 to save; a sister file is not in that buffer, so it is written now."
   (let* ((buf (nvemacs--visit path t))
@@ -6835,7 +6838,7 @@ cursor leaves the note or its row."
 ;; edit after the last one ended.  Adding text extends it.  Deleting within
 ;; a second of the last edit fixes a typo; deleting after a pause ends it
 ;; and starts a new one.  It also ends when a note is opened or edited, the
-;; search line is cleared, or nvEmacs or Emacs exits.  The design is in the
+;; searchbar is cleared, or nvEmacs or Emacs exits.  The design is in the
 ;; project's search_history notes.
 
 (defcustom nvemacs-searchbar-history t
@@ -6933,7 +6936,7 @@ The first line describes the file; a line that is not an entry is passed over."
       (nvemacs--write-file f))))
 
 (defun nvemacs--history-complete-p ()
-  "Non-nil if the list shows every match of its search."
+  "Non-nil if the notelist shows every match of its search."
   (or nvemacs--list-complete
       (and nvemacs--sort-keys (null nvemacs--rest) (not nvemacs--list-stale))))
 
@@ -6987,7 +6990,7 @@ one recalled from the history is recorded as replaced by a new search."
     (setq nvemacs--history-pending (list query now now))))
 
 (defun nvemacs--history-edit (deleting)
-  "The search line was edited; DELETING non-nil if text was removed.
+  "The searchbar was edited; DELETING non-nil if text was removed.
 Extend the search in progress, end it, or start one."
   (when (nvemacs--history-on-p)
     (let ((r nvemacs--history-recall))
@@ -7050,8 +7053,8 @@ kept in settings.eld and survives a restart."
   "Show the search DELTA steps older in the history, for COMMAND.
 Stepping records nothing: the search shown is recorded when it ends."
   (unless (and (derived-mode-p 'nvemacs-mode) (nvemacs--on-search-line-p))
-    (nvemacs--command-error command "works only on the search line"
-                            "Move to the search line and then re-run the command"))
+    (nvemacs--command-error command "works only on the searchbar"
+                            "Move to the searchbar and then re-run the command"))
   (unless nvemacs--history-recall
     (setq nvemacs--history-recall
           (list -1 nvemacs--history-pending (reverse (nvemacs--history-read)) (nvemacs--query))))
@@ -7076,14 +7079,14 @@ Stepping records nothing: the search shown is recorded when it ends."
       (nvemacs--schedule-search)))))
 
 (defun nvemacs-searchbar-history-previous ()
-  "Put the previous search from the history on the search line.
-\\<nvemacs-mode-map>Only on the search line: elsewhere \\[nvemacs-searchbar-history-previous]
+  "Put the previous search from the history on the searchbar.
+\\<nvemacs-mode-map>Only on the searchbar: elsewhere \\[nvemacs-searchbar-history-previous]
 keeps its usual meaning."
   (interactive)
   (nvemacs--history-recall-step 1 'nvemacs-searchbar-history-previous))
 
 (defun nvemacs-searchbar-history-next ()
-  "Put the next search from the history on the search line.
+  "Put the next search from the history on the searchbar.
 After the newest, put back the text typed before stepping back."
   (interactive)
   (nvemacs--history-recall-step -1 'nvemacs-searchbar-history-next))
@@ -7200,7 +7203,7 @@ prefix such as dir: is matched as written, and so are parentheses and OR."
   (get-text-property (line-beginning-position) 'nvemacs-history))
 
 (defun nvemacs--history-show-entry ()
-  "Show the entry at point in the note pane: no search is run."
+  "Show the entry at point in the notecontent: no search is run."
   (let ((e (nvemacs--history-entry-at)) (nw (nvemacs--note-window)))
     (when (and e nw)
       (with-current-buffer (get-buffer-create nvemacs--history-entry-name)
@@ -7865,7 +7868,7 @@ index entry follow.  The date is kept, so its row keeps its place."
 
 (defun nvemacs--note-let-go (buf &optional new)
   "Note buffer BUF's file has left nvEmacs, for path NEW or the Trash.
-Note panes stop showing it.  A buffer nvEmacs opened is closed; one the
+The notecontent stops showing it.  A buffer nvEmacs opened is closed; one the
 user had open stays, visiting NEW if there is one."
   (when buf
     (dolist (w (get-buffer-window-list buf nil t))
@@ -8055,8 +8058,8 @@ in a buffer you had open before nvEmacs must be saved or reverted first."
 ;;
 ;; A plain Org or Markdown file in the data directory, built from a template
 ;; when nvEmacs exits, or at the first launch of a new version, and shown in
-;; the note pane at launch.  Org pages are
-;; rendered by Org, loaded only after the list is on screen (about 200 ms).
+;; the notecontent at launch.  Org pages are
+;; rendered by Org, loaded only after the notelist is on screen (about 200 ms).
 ;; Markdown pages use a small viewer: markdown-mode is not part of Emacs.
 ;; What a crash could make stale (edits to recover) is worked out at launch
 ;; and shown above the file, never stored in it.
@@ -8179,7 +8182,7 @@ They are copied before any user change.")
 (defun nvemacs--homepage-checked (run)
   "The startup check RUN finished: the index is ready.
 Index ready is the index step plus this check, not the deliberately
-paced growth of the list."
+paced growth of the notelist."
   (let ((h nvemacs--homepage-run))
     (when h
       (let ((ready (+ (plist-get h :index-ms) (plist-get run :wall-ms))))
@@ -8286,6 +8289,14 @@ The table is in Markdown if MD."
      (mapcan #'nvemacs--homepage-key-rows (sort cmds #'string<))
      md)))
 
+(defun nvemacs--homepage-code (text md)
+  "Return TEXT marked as code, in Markdown if MD, so the page shows it as written.
+Unmarked, Org reads the slashes of /home/me/.emacs.d/ as italics and
+hides them.  Org has no escape for a slash."
+  (cond (md (if (string-search "`" text) (concat "`` " text " ``") (concat "`" text "`")))
+        ((string-search "=" text) (concat "~" text "~"))
+        (t (concat "=" text "="))))
+
 (defun nvemacs--homepage-values (md)
   "Return the alist (PLACEHOLDER . TEXT) of the home page, in Markdown if MD."
   (let* ((db (nvemacs--db))
@@ -8306,8 +8317,9 @@ The table is in Markdown if MD."
                (format "- %s: %s (%s)" ext (nvemacs--group-digits (car r))
                        (funcall size (cadr r)))))
            nvemacs-import-extensions "\n"))
-      ("folders" . ,(mapconcat (lambda (d) (concat "- " d)) nvemacs-watched-directories "\n"))
-      ("index-file" . ,index)
+      ("folders" . ,(mapconcat (lambda (d) (concat "- " (nvemacs--homepage-code d md)))
+                               nvemacs-watched-directories "\n"))
+      ("index-file" . ,(nvemacs--homepage-code index md))
       ("index-size" . ,(funcall size (file-attribute-size (file-attributes index))))
       ("last-rebuild"
        . ,(or (caar (sqlite-select db "SELECT value FROM info WHERE key = 'rebuilt'"))
@@ -8319,7 +8331,9 @@ The table is in Markdown if MD."
       ("history-state" . ,(if (nvemacs--history-on-p) "on" "off"))
       ("history-count" . ,(format "%d/%d" (if (nvemacs--history-on-p) (length (nvemacs--history-read)) 0)
                                   (nvemacs--history-size t)))
-      ("history-file" . ,(if (nvemacs--history-on-p) (nvemacs--history-file) "none"))
+      ("history-file" . ,(if (nvemacs--history-on-p)
+                               (nvemacs--homepage-code (nvemacs--history-file) md)
+                             "none"))
       ("recent" . ,(nvemacs--homepage-recent md))
       ("commands" . ,(nvemacs--homepage-commands md)))))
 
@@ -8375,7 +8389,8 @@ version of nvEmacs."
 (defun nvemacs--homepage-live ()
   "Return the part of the page that must be current, shown above the file.
 A crash skips the exit write, so none of this can be stored in it."
-  (let* ((h (if (nvemacs--homepage-md-p) "# " "* "))
+  (let* ((md (nvemacs--homepage-md-p))
+         (h (if md "# " "* "))
          (run nvemacs--homepage-run)
          (plural (lambda (n one many) (format "%d %s" n (if (= n 1) one many))))
          (pending (length (nvemacs--pending-records)))
@@ -8393,7 +8408,9 @@ A crash skips the exit write, so none of this can be stored in it."
            (when (> malformed 0)
              (list (concat (funcall plural malformed "note is malformed" "notes are malformed")
                            ": M-x nvemacs-index-malformed")))
-           (mapcar (lambda (d) (concat "Watched folder not found: " d))
+           (mapcar (lambda (d) (concat "Watched folder not found: " (nvemacs--homepage-code d md)
+                                       " (create it, remove it with M-x nvemacs-index-folder-remove,"
+                                       " or add another with M-x nvemacs-index-folder-add)"))
                    (cl-remove-if #'file-directory-p nvemacs-watched-directories))
            (when (> orphans 0)
              (list (concat (funcall plural orphans "tag file has no note" "tag files have no note")
@@ -8441,7 +8458,7 @@ The page is a plain file, so a path outside the notes is refused."
 (defun nvemacs--homepage-org-follow ()
   "Open the note link at point; return non-nil if there is one.
 An `org-open-at-point-functions' entry: left to Org, a click would open
-the note in some other window instead of nvEmacs's pane."
+the note in some other window instead of nvEmacs's notecontent."
   (let ((path (nvemacs--homepage-link-path)))
     (when path
       (nvemacs--homepage-open-path path)
@@ -8510,7 +8527,7 @@ can set local variables."
   "Draw the home page buffer and return it, or nil with no page to show."
   (let ((text (nvemacs--homepage-text)) (md (nvemacs--homepage-md-p)))
     (when text
-      ;; Org takes about 200 ms to load: keep the list on screen meanwhile.
+      ;; Org takes about 200 ms to load: keep the notelist on screen meanwhile.
       (unless (or md (featurep 'org)) (redisplay))
       (with-current-buffer (get-buffer-create nvemacs--homepage-name)
         (let ((inhibit-read-only t) (pos (point))
@@ -8528,7 +8545,7 @@ can set local variables."
 (defun nvemacs--homepage-up-buffer (frame)
   "Return the home page buffer if the page is up in FRAME, else nil.
 The page is up from when it is shown until a note is selected or
-opened.  A resize can take the pane away and bring it back: the frame
+opened.  A resize can take the notecontent away and bring it back: the frame
 parameter is what remembers the page meanwhile."
   (when (nvemacs--fparam 'nvemacs-homepage-up frame)
     (or (get-buffer nvemacs--homepage-name)
@@ -8536,8 +8553,8 @@ parameter is what remembers the page meanwhile."
           (nvemacs--homepage-render)))))
 
 (defun nvemacs--homepage-display ()
-  "Put the home page up, from its top, in the note pane if there is one.
-With no room for a pane, it appears when the frame grows."
+  "Put the home page up, from its top, in the notecontent if there is one.
+With no room for the notecontent, it appears when the frame grows."
   (nvemacs--set-fparam 'nvemacs-homepage-up t)
   (let ((nw (nvemacs--note-window)))
     (when nw
@@ -8554,30 +8571,43 @@ With no room for a pane, it appears when the frame grows."
             (set-window-point nw (with-current-buffer buf (point-min)))))))))
 
 (defun nvemacs-homepage-show ()
-  "Show the home page, brought up to date, in the notecontent area.
-The cursor goes to the search line.  Selecting a note's row replaces
+  "Show the home page, brought up to date, in the notecontent.
+The cursor goes to the searchbar.  Selecting a note's row replaces
 the page."
   (interactive)
   (nvemacs-searchbar-return)
-  (unless (nvemacs--note-window)        ; list-only: the temporary pane of C-o
+  (unless (nvemacs--note-window)        ; list-only: a temporary notecontent
     (nvemacs--set-fparam 'nvemacs-temp t)
     (nvemacs--apply-layout)
     (nvemacs--focus-query))
   (nvemacs--homepage-save)
   (nvemacs--homepage-display))
 
-;;;; How to search: USAGE.txt
+;;;; How to search: docs/USAGE.org
 
 (defconst nvemacs--usage-buffer-name "*nvEmacs usage*")
 
 (defun nvemacs--usage-file ()
-  "USAGE.txt, beside nvemacs.el."
-  (expand-file-name "USAGE.txt" nvemacs--directory))
+  "The file USAGE.org in docs/, beside nvemacs.el."
+  (expand-file-name "docs/USAGE.org" nvemacs--directory))
+
+(defun nvemacs--usage-org-view (dir)
+  "Show this buffer's Org text rendered by Org, with the markup hidden.
+DIR is the folder of the file, for its links to the other documents.
+The whole page shows however the user's Org starts, and nothing in it
+can set local variables."
+  (require 'org)
+  (setq default-directory dir)
+  (let ((enable-local-variables nil)
+        (org-startup-folded 'showeverything))
+    (org-mode))
+  (setq-local org-hide-emphasis-markers t)
+  (font-lock-flush))
 
 (defun nvemacs-usage ()
-  "Show USAGE.txt, how to search, read-only in the notecontent area.
+  "Show USAGE.org (docs/), how to search, read-only in the notecontent.
 After a message about a search with groups, it opens at \"Boolean
-search\"; otherwise at the top.  The cursor stays on the search line,
+search\"; otherwise at the top.  The cursor stays on the searchbar,
 so the search can be fixed while the page is read: \[scroll-other-window]
 scrolls it.  Selecting a note's row replaces the page."
   (interactive)
@@ -8585,22 +8615,24 @@ scrolls it.  Selecting a note's row replaces the page."
     (unless (file-readable-p file)
       (nvemacs--command-error
        'nvemacs-usage
-       (format "requires USAGE.txt beside nvemacs.el, and %s was not found"
+       (format "requires docs/USAGE.org beside nvemacs.el, and %s was not found"
                (nvemacs--short-path file))
-       "Reinstall nvEmacs, or read USAGE.txt at https://github.com/tcharlesyun/nvemacs"))
+       "Reinstall nvEmacs, or read docs/USAGE.org at https://github.com/tcharlesyun/nvemacs"))
     (let ((buf (get-buffer-create nvemacs--usage-buffer-name)) (pos nil))
       (with-current-buffer buf
         (let ((inhibit-read-only t))
           (erase-buffer)
           (insert-file-contents file)
+          (nvemacs--usage-org-view (file-name-directory file))
           (setq buffer-read-only t)
           (goto-char (point-min))
           (setq pos (or (and section
-                             (re-search-forward (concat "^" (regexp-quote section) "\n-+$") nil t)
-                             (line-beginning-position 0))
+                             (re-search-forward
+                              (concat "^\\*+ " (regexp-quote section) "[ \t]*$") nil t)
+                             (line-beginning-position))
                         (point-min)))))
       (nvemacs-searchbar-return)
-      (unless (nvemacs--note-window)    ; list-only: the temporary pane of C-o
+      (unless (nvemacs--note-window)    ; list-only: a temporary notecontent
         (nvemacs--set-fparam 'nvemacs-temp t)
         (nvemacs--apply-layout)
         (nvemacs--focus-query))
@@ -8615,7 +8647,7 @@ scrolls it.  Selecting a note's row replaces the page."
   "Start nvEmacs in this frame: take it over and show the newest notes.
 Each frame keeps its own arrangement; the search buffer is shared.
 With the mode variable `nvemacs-instrumentation' on, a start that builds
-the list is measured and logged (startup.jsonl)."
+the notelist is measured and logged (startup.jsonl)."
   (interactive)
   (nvemacs--require-sqlite)              ; before anything is created
   (nvemacs--comments-restore)            ; before an index may be built
@@ -8652,7 +8684,7 @@ the list is measured and logged (startup.jsonl)."
         (setq nvemacs--startup (list :t0 t0 :call-time call-time :rebuilt rebuilt
                                      :index index-ms :cold (not nvemacs--started-in-process))))
       (nvemacs--session-begin)
-      ;; The list is usable at once with the last-known index; the
+      ;; The notelist is usable at once with the last-known index; the
       ;; reconcile runs in idle slices and refreshes it.
       (with-current-buffer nvemacs--buffer-name (nvemacs--search))
       (setq nvemacs--homepage-run (list :index-ms index-ms
@@ -8666,7 +8698,7 @@ the list is measured and logged (startup.jsonl)."
     (when nvemacs--startup
       (with-current-buffer nvemacs--buffer-name
         (nvemacs--startup-finish (length nvemacs--shown) (nvemacs--screen-rows))))
-    ;; Last: rendering may load Org, and the list is timed and shown first.
+    ;; Last: rendering may load Org, and the notelist is timed and shown first.
     (when new
       (when nvemacs-homepage-show-at-start (nvemacs--homepage-display))
       (nvemacs--recover-notice))))

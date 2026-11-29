@@ -40,7 +40,7 @@ Last updated {written}.
 - `key:notes` lists notes with that key, and `meta:whale` searches key values.
 - `dir:work` lists the notes in a folder starting with "work", and its subfolders.
 - `created:2026-11` lists notes by date.  Also `added:` and `modified:`.
-- `USAGE.txt` in the nvEmacs folder has every form, with examples.
+- `M-x nvemacs-usage` shows every form, with examples.
 
 ## Search History
 

@@ -1,1 +1,0 @@
-This project was created with an LLM/Claude Code.

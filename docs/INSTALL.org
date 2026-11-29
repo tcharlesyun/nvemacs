@@ -1,0 +1,125 @@
+#+emacs:    <!-- ; -*-Org-*- -->
+#+Title:    nvEmacs Installation
+#+Author:   T. Charles Yun
+#+Created:  2026-11-28-23:52:23
+#+Date:     [2026-11-28 Sat 23:52]
+#+STARTUP:  hidestars
+#+STARTUP:  oddeven
+#+OPTIONS:  padline:no
+
+
+* nvEmacs — Installation
+:PROPERTIES:
+:CUSTOM_ID: installing
+:END:
+
+nvEmacs is one file, nvemacs.el, with the templates/ folder beside it.
+
+** Emacs 30 or later
+
+Put the following in your init file (~/.emacs.d/init.el).  The first
+time Emacs starts with it, use-package downloads nvEmacs from GitHub
+and installs it in ~/.emacs.d/elpa/.  Later starts use that copy and
+do not go online.
+
+#+begin_example
+(use-package nvemacs
+  :vc (:url "https://github.com/tcharlesyun/nvemacs" :rev :newest)
+  :bind ("<f8>" . nvemacs-searchbar-return)     ; suggested
+  ;;
+  ;; Alternative index folder setup:
+  ;;     Default behavior is to use M-x nvemacs-index-folder-add and
+  ;;     nvemacs-index-folder-remove to identify folders that nvEmacs
+  ;;     watches.  You can optionally set the directories here using:
+  ;;
+  ;; :custom (nvemacs-watched-directories '("~/notes/" "~/work/notes/"))
+  ;;
+  ;;     *BE AWARE* that setting the directories here will *disable* the
+  ;;     nvemacs-index-folder-add and nvemacs-index-folder-remove commands.
+  ;;     This is a precaution because I am not comfortable having nvEmacs
+  ;;     edit init.el.
+  )
+#+end_example
+
+:rev :newest installs the newest commit, and every commit in this
+repository is a release.  Without it, use-package installs the commit
+that last changed the version number and leaves it detached from the
+branch, so M-x package-vc-upgrade cannot move it forward.
+
+Upgrading: M-x package-vc-upgrade RET nvemacs RET, then restart Emacs.
+If nvEmacs was installed without :rev :newest, add it, then run
+M-x package-delete RET nvemacs RET and restart Emacs: use-package
+installs it again.
+
+** Emacs 29
+
+M-x package-vc-install RET https://github.com/tcharlesyun/nvemacs RET,
+then in your init file:
+
+#+begin_example
+(require 'nvemacs)
+(global-set-key [f8] #'nvemacs-searchbar-return)   ; suggested
+;;
+;; Alternative index folder setup:
+;;     Default behavior is to use M-x nvemacs-index-folder-add and
+;;     nvemacs-index-folder-remove to identify folders that nvEmacs
+;;     watches.  You can optionally set the directories here using:
+;;
+;; (setq nvemacs-watched-directories '("~/notes/" "~/work/notes/"))
+;;
+;;     *BE AWARE* that setting the directories here will *disable* the
+;;     nvemacs-index-folder-add and nvemacs-index-folder-remove commands.
+;;     This is a precaution because I am not comfortable having nvEmacs
+;;     edit init.el.
+#+end_example
+
+** Manually
+
+Download or clone the repository, and use the lines above with
+
+#+begin_example
+    (add-to-list 'load-path "/path/to/nvemacs")
+    (require 'nvemacs)
+#+end_example
+
+In the above example, the require line must come after add-to-list line.
+
+** Watched folders
+
+The first time you run M-x nvemacs, it asks which folders hold your
+notes and keeps them in settings.eld, in its data folder.  M-x
+nvemacs-index-folder-add and nvemacs-index-folder-remove change them
+later.  You may instead set nvemacs-watched-directories in your init
+file, as in the commented lines above.  That list is then used, and
+the two commands do not work: they say to change the list in your init
+file.  To let nvEmacs keep the folders again, delete the setting and
+restart Emacs.
+
+** Loading
+
+Installed with use-package :vc or package-vc-install, two commands
+load nvEmacs when first used: M-x nvemacs and nvemacs-searchbar-return
+(the suggested F8), so the F8 line needs no (require 'nvemacs).  The
+other commands work once nvEmacs is running.  Installed by hand, Emacs
+knows neither until (require 'nvemacs) runs, so keep that line.
+
+** Compiling
+
+use-package :vc and package-vc-install compile nvEmacs when they
+install it.  Installed manually, compile it once, and again after each
+update.  Uncompiled, the Notelist redraws about a fifth slower:
+
+#+begin_example
+    M-x byte-compile-file RET /path/to/nvemacs/nvemacs.el RET
+#+end_example
+
+Emacs then also compiles it to native code in the background, if it
+was built with native compilation.  If installed manually,
+
+#+begin_example
+    (setq load-prefer-newer t)
+#+end_example
+
+in your init file keeps Emacs from loading an old nvemacs.elc after an
+update.  The line should be placed in early-init.el or near the top of
+your init.el file.
