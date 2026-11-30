@@ -39,10 +39,14 @@ settings.eld in nvemacs-data-directory; a setting in your init file wins.
   first start and keeps them in settings.eld, and M-x
   nvemacs-index-folder-add and nvemacs-index-folder-remove change them.
   Set here, this list wins, and those commands say to change it here.
+  To watch a folder without its subfolders, leave this unset and use
+  M-x nvemacs-index-folder-non-recursive-add.
 
 - =nvemacs-watched-directories-recursive= :: default t
 
-  Also index notes in subfolders.
+  Also index notes in subfolders.  nil leaves out the subfolders of
+  every watched folder.  For only some of them, leave this at t and use
+  M-x nvemacs-index-folder-non-recursive-add.
 
 - =nvemacs-ignore-dir-regexp= :: default ="\\`\\."=
 

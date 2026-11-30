@@ -101,10 +101,20 @@ upgrade replaces the folder.  It stays watched until you remove it with
 M-x nvemacs-index-folder-remove.
 
 M-x nvemacs-index-folder-add and nvemacs-index-folder-remove change the
-folders later.  You may instead set nvemacs-watched-directories in your init
+folders later.
+
+A folder is watched with its subfolders.  To watch only the notes right
+in a folder, add it with M-x nvemacs-index-folder-non-recursive-add.
+Folders inside it can still be added, with either add command.  If a
+folder is already watched the other way, each add command asks, then
+switches it; no file changes.  The home page marks such a folder
+"without its subfolders".  The first start's question always includes
+subfolders: to leave them out, press C-g there and use this command.
+
+You may instead set nvemacs-watched-directories in your init
 file, as in the commented lines above.  That list is then used, and
-the two commands do not work: they say to change the list in your init
-file.  To let nvEmacs keep the folders again, delete the setting and
+the add and remove commands do not work: they say to change the list in
+your init file.  To let nvEmacs keep the folders again, delete the setting and
 restart Emacs.
 
 ** Loading

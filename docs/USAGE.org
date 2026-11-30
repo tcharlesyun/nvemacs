@@ -275,7 +275,8 @@ meta: finds their values wherever they are.
 
 dir: lists the notes in a folder, including its subfolders.  Words narrow
 the Notelist.  The folders are your watched folders and every folder inside
-them.  Case is ignored.
+them, except inside a folder watched without its subfolders.  Case is
+ignored.
 
 #+begin_example
   dir:work          a folder whose name starts with "work"
@@ -350,7 +351,8 @@ range are included, and a partial date means its whole span.
 A number with no unit takes the date's precision: days for a full date,
 months for 2026-11 and years for 2026.  A date that cannot be read, such as
 created:2026-13 or date:2026-13, finds nothing, and the status line says
-why.
+why.  Return then opens nothing and makes no note, and the echo area says
+what the prefix needs.
 
 ** Created and Date
 :PROPERTIES:

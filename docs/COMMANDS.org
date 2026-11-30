@@ -263,6 +263,14 @@ Index
   nvemacs-index-folder-add        Watch another folder, with its subfolders.
                                   A missing folder can be created; a large
                                   one (20,000 files or more) asks first.
+                                  If the folder is watched without its
+                                  subfolders, this asks, then watches them.
+  nvemacs-index-folder-non-recursive-add
+                                  Watch another folder, without its
+                                  subfolders.  Folders inside it can be
+                                  added too.  If the folder is watched with
+                                  its subfolders, this asks, then stops
+                                  watching them; the files are not touched.
   nvemacs-index-folder-remove     Stop watching a folder.  Its notes leave
                                   the index; the files are not touched.
                                   If new notes went there, they now go in

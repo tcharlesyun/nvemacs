@@ -287,9 +287,10 @@ goes to the real Searchbar and brings the Notelist back to the top.
 :END:
 
 - Notes are files with the extensions in nvemacs-import-extensions (org,
-  md, txt) under the watched folders and their subfolders.  Hidden
-  folders are skipped.  Notes over 10 MB, binary files and files that are
-  not UTF-8 are skipped and listed by M-x nvemacs-index-skipped.
+  md, txt) under the watched folders and, unless a folder was
+  added without them, their subfolders.  Hidden folders are skipped.
+  Notes over 10 MB, binary files and files that are not UTF-8 are skipped
+  and listed by M-x nvemacs-index-skipped.
 - A note's title is the first of: #+title: (Org) or title: (Markdown
   front matter); the filename (a leading yyyy-mm-dd-HHhMMm- stamp
   removed, _ shown as spaces); the first heading, when the filename is
