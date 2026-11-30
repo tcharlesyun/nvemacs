@@ -21,7 +21,10 @@ How nvEmacs works, from the first start to the files it writes.  See
 
 M-x nvemacs.  The first start asks for your notes folder(s), then builds
 the index (a few seconds per few thousand notes); later starts open it at
-once and bring it up to date in the background.
+once and bring it up to date in the background.  Your notes folder holds
+your existing notes and is where new ones go.  nvEmacs's own docs/ folder
+is watched too, read-only, so this manual can be searched; M-x
+nvemacs-index-folder-remove stops watching it.
 
 To try nvEmacs without touching your own notes, create a test directory
 with a copy of some of your notes (e.g., ~/nvemacs-try/test-notes/)
@@ -148,7 +151,8 @@ It is able to show things like:
 
 - anything that needs attention, such as unsaved edits to recover, is
   at the top
-- your notes and watched folders
+- your notes and watched folders, which one new notes go in, and in
+  which style
 - recently edited notes
 - the index's size and timings
 - versions
@@ -160,10 +164,16 @@ another screen.  Selecting or opening a note replaces it; after that the
 area says "No note selected".  M-x nvemacs-homepage-show brings it back,
 up to date.
 
+A note in nvEmacs's docs folder opens read-only, and its header line
+says why: an upgrade replaces that folder.
+
 The page is a plain Org file, rendered by Org and rewritten when nvEmacs
 exits or first starts at a new version, so change the template rather than
 the page: copy templates/homepage.org to your nvemacs-template-directory
-and edit it.  For Markdown, use homepage.md:
+and edit it.  Besides the page's own placeholders ({notes}, {folders},
+{recent} and the rest, as in the shipped file), it can use {time:FORMAT}
+as note templates do, for example {time:%A %d %B}.  For Markdown, use
+homepage.md:
 
 #+begin_example
     (setq nvemacs-homepage-template "homepage.md")
@@ -297,8 +307,9 @@ goes to the real Searchbar and brings the Notelist back to the top.
   when nvEmacs first finds it.  It never moves later, and it follows the
   note through renames and moves.  Show these columns at launch with
   (setq nvemacs-notelist-columns "title, tags, created, added, modified").
-- New notes are named yyyy-mm-dd-HHhMMm-Title.org by default and start
-  from a template, or blank: see "New notes and templates" below.
+- New notes are named yyyy-mm-dd-HHhMMm-Title.org by default (the
+  journal style) and start from its template: see "New notes and
+  templates" below.
 
 ** New notes and templates
 :PROPERTIES:
@@ -306,7 +317,9 @@ goes to the real Searchbar and brings the Notelist back to the top.
 :END:
 
 A new note is made by RET when nothing matches (titled with what you
-typed), RET on an empty Searchbar (untitled), or C-c C-n.  nvEmacs opens
+typed), RET on an empty Searchbar (untitled), or C-c C-n.  It goes in the
+first notes folder you entered, or the one chosen with M-x
+nvemacs-index-folder-new-notes, never in the docs folder.  nvEmacs opens
 it in the Notecontent; nothing is written to disk until you save it or
 leave it with something typed.  A new note you close as it started --
 nothing typed, or the typing undone -- is not kept.  If it had already
@@ -315,42 +328,66 @@ put back from there) and leaves the Notelist.  A new note you saved with
 C-x C-s is always kept.  Only the file nvEmacs created for that note is
 ever moved this way.
 
-How the note is named and what it starts with is set by a naming style.
-The default:
+How the note is named, where it goes and what it starts with is set by
+its style.  RET and C-c C-n use the default style.  C-c C-m opens a menu
+of every style, the default first, each with its key and the file it
+would make; press a style's key to make the note, titled with the
+search, or C-g or q to cancel.  The default is journal until you choose
+another with M-x nvemacs-note-style-default-set.
+
+Styles
+
+Each file in the styles/ folder of nvemacs-template-directory is a
+style, named by its file name: styles/journal.org is the journal style.
+Its first lines may be settings, which are left out of the note:
 
 #+begin_example
-    (setq nvemacs-new-note-naming-styles
-          '((diary :filename "{time:%Y-%m-%d-%Hh%Mm}-{title}" :template "note.org")
-            (topic :filename "{title}" :template "note.org"))
-          nvemacs-new-note-naming-style-default 'diary)
+  nvemacs-filename: {time:%Y-%m-%d-%Hh%Mm}-{title}
+  nvemacs-key: j
+  nvemacs-folder: work/
 #+end_example
 
-- :filename is the file name without extension; the title has spaces and
-  punctuation turned into _.  With no title it is just the time stamp.
-- :template names a file in nvemacs-template-directory.  The new note
-  starts as a copy of it, with the placeholders filled in, and takes its
-  extension (note.md makes .md notes).
-- Leave :template out and the note starts as a blank buffer, with the
-  extension nvemacs-new-note-extension ("org" by default).
-- Optional :directory puts the note in a subfolder of the new-note folder.
+- nvemacs-filename: is the file name without its extension; the title
+  has spaces and punctuation turned into _.  Without this line the
+  title names the note.  With no title either, the time stamp does.
+- nvemacs-key: is the key that picks the style after C-c C-m, one letter
+  or digit.  Without it, or if another style has it, the style gets the
+  next free digit.
+- nvemacs-folder: puts the note in that folder, inside the folder for
+  new notes (see M-x nvemacs-index-folder-new-notes), or at a full path.
+  Either way it must be inside a watched folder.  If it does not exist
+  yet, the menu says so, and making a note asks to create it.
 
-nvEmacs uses only the default style for now (a picker is planned).
+The settings end at the first other line.  Everything after them is the
+new note's text, copied as written with its placeholders filled in.  The
+file's extension is the note's extension, and must be one of
+nvemacs-import-extensions (org, md, txt by default) so the note is
+indexed.  A style file holding only settings makes an empty note.
 
-Shipped templates
+A style file with a problem -- an unknown setting such as a misspelled
+nvemacs-fliename:, an extension that is not a note type, or a folder
+outside the watched folders -- is not offered: the C-c C-m menu lists it
+under "Not offered", with why.  If the default style is the one with the
+problem, a new note is refused and the problem named, rather than made
+in another style.
+
+Shipped styles
 
 nvemacs-template-directory defaults to the templates/ folder that comes
-with nvEmacs, which holds three templates.
+with nvEmacs.  Its styles/ folder holds four styles.
 
-templates/note.org (the default):
+styles/journal.org (key j, the default), named by the time and title:
 
 #+begin_example
+    nvemacs-filename: {time:%Y-%m-%d-%Hh%Mm}-{title}
+    nvemacs-key: j
     ,#+emacs:    <!-- ; -*-Org-*- -->
     ,#+Title:    {title}
     ,#+Author:   {author}
     ,#+Created:  {time:%Y-%m-%d-%H:%M:%S}
     ,#+Date:     {time:[%Y-%m-%d %a %H:%M]}
     ,#+STARTUP:  hidestars
-    ,#+STARTUP:  oddeven
+    ,#+STARTUP:  odd
     ,#+OPTIONS:  padline:no
     ,#+OPTIONS:  toc:1
     ,#+filename: {path}
@@ -359,24 +396,36 @@ templates/note.org (the default):
     ,#+Notes:    add a hidden note here.
 #+end_example
 
-templates/note.md (the same fields as Markdown front matter; the
-STARTUP and OPTIONS lines are Org settings with no Markdown equivalent):
+styles/topic.org (key t) has the same text, named by the title alone.
+
+styles/markdown.md (key m), named like journal, has the same fields as
+YAML front matter; the STARTUP and OPTIONS lines are Org settings with no
+Markdown equivalent:
 
 #+begin_example
+    nvemacs-filename: {time:%Y-%m-%d-%Hh%Mm}-{title}
+    nvemacs-key: m
     ---
-    title: {title}
-    author: {author}
-    created: {time:%Y-%m-%d-%Hh%Mm}
-    filename: {path}
+    title: {title-yaml}
+    author: {author-yaml}
+    created: {time:%Y-%m-%d-%H:%M:%S}
+    date: {time:%Y-%m-%dT%H:%M:%S%:z}
+    filename: {path-yaml}
     weather:
     tags: []
     notes: add a hidden note here.
     ---
 #+end_example
 
-templates/note.txt is one line, "type here".  It is a known-good
-template: if your own template seems broken, point a style at note.txt
-to check that note creation itself works.
+The -yaml placeholders keep the front matter valid YAML, for GitHub and
+Markdown viewers: a title stays plain unless YAML would misread it, and
+is then quoted.  "Garden plans" is written as is; "Budget: Q1", "#ideas",
+"Yes" and "2026" are written in quotes, since YAML would read them as
+broken, a comment, true and a number.  Tags nvEmacs adds to front matter
+follow the same rule.
+
+styles/blank.txt (key b) holds only its settings: an empty plain-text
+note named by the title, for a quick list.
 
 Placeholders, filled when the note is made:
 
@@ -386,31 +435,35 @@ Placeholders, filled when the note is made:
   {time:FORMAT}   the time, formatted by format-time-string; see
                   https://www.gnu.org/software/emacs/manual/html_node/elisp/Time-Parsing.html
   {path}          the new note's full file name
+  {NAME-yaml}     any of these as a YAML value: quoted only when YAML
+                  needs it (for front matter)
 #+end_example
 
 One clock reading fills both the file name and {time:...}, so they agree.
+Any other {word} is left as written.
 
 What nvEmacs reads back from these notes: the title (#+Title:, title:),
 the created date (#+Created:, created:) and the tags (#+filetags:,
 tags: [a, b]).  The other #+ lines and the whole front matter are not
 indexed, so "add a hidden note here" is never a search hit.
 
-Making your own templates
+Your own templates
+
+nvemacs-template-directory holds both kinds of template: the home page
+(homepage.org or homepage.md, see "The home page") and styles/.  A home
+page template not found there is taken from the shipped ones; a styles/
+folder there replaces the shipped styles, so deleting a style file
+removes the style.
 
 1.  Make a folder for them, outside your watched folders or in a hidden
    subfolder of one (.templates/), so templates are never listed as
-   notes.  Copy any of the shipped templates there to start from.
-2.  Write each template as an ordinary note in its target format, with
-   placeholders where values go.  The file extension decides the note
-   type, and must be one of nvemacs-import-extensions (org, md, txt by
-   default) so the new note is indexed.
-3.  Point nvEmacs at the folder and name the template in a style:
+   notes.  Copy the shipped styles/ folder there to start from.
+2.  Add, change or delete style files: a work.org, a shopping.txt.  Each
+   is a style at once; nothing else needs setting.
+3.  Point nvEmacs at the folder:
 
    #+begin_example
-       (setq nvemacs-template-directory "~/notes/.templates/"
-             nvemacs-new-note-naming-styles
-             '((diary :filename "{time:%Y-%m-%d-%Hh%Mm}-{title}" :template "journal.md")
-               (plain :filename "{title}")))     ; a blank note
+       (setq nvemacs-template-directory "~/notes/.templates/")
    #+end_example
 
 What goes inside a template is defined by its format, not by nvEmacs:
@@ -423,9 +476,6 @@ What goes inside a template is defined by its format, not by nvEmacs:
   Pandoc's YAML metadata blocks,
   https://pandoc.org/MANUAL.html#extension-yaml_metadata_block.
 - Any other format: see that format's own documentation.
-
-If a style names a template that cannot be found, the note starts blank
-and nvEmacs says which template it could not find.
 
 ** Tags
 :PROPERTIES:

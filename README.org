@@ -31,9 +31,9 @@ Useful files:
 | [[file:docs/USAGE.org][docs/USAGE.org]]            | how to search, with examples              |
 | [[file:docs/COMMANDS.org][docs/COMMANDS.org]]         | keys and M-x commands                     |
 | [[file:docs/SETTINGS.org][docs/SETTINGS.org]]         | every setting, with its default           |
-| [[file:LICENSE.txt][LICENSE.txt]]               | the GNU General Public License, version 3 |
 | [[file:docs/ACKNOWLEDGEMENTS.org][docs/ACKNOWLEDGEMENTS.org]] | the projects nvEmacs used for inspiration |
 | [[file:docs/LLM.org][docs/LLM.org]]              | how nvEmacs was made                      |
+| [[file:LICENSE.txt][LICENSE.txt]]               | the GNU General Public License, version 3 |
 
 ** Requirements
 :PROPERTIES:
@@ -70,23 +70,15 @@ upgrading and compiling.
 ** TL;DR
 
 - M-x nvemacs
-- Enter a directory that has your plain text notes when prompted
+- Enter a directory that has your plain text notes when prompted; new
+  notes go there too
 - Start typing to search for notes.  Notes matching the search appear
   below.
 - Use arrow keys or the mouse to select a note from the Notelist.
   Selected notes are opened in the Notecontent, beside or below the
   Notelist
 - Select the note, edit (or not).
-- F8 returns to nvEmacs and an empty Searchbar
-
-** Not built yet
-:PROPERTIES:
-:CUSTOM_ID: not-built-yet
-:END:
-
-- The naming-style picker.
-- One search per frame (all frames share the one =*nvEmacs*= buffer).
-- Section-only tag search, renaming a tag across notes.
+- F8 returns to nvEmacs and an empty Searchbar.
 
 ** License
 :PROPERTIES:

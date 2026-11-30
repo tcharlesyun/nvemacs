@@ -1,0 +1,16 @@
+nvemacs-filename: {title}
+nvemacs-key: t
+#+emacs:    <!-- ; -*-Org-*- -->
+#+Title:    {title}
+#+Author:   {author}
+#+Created:  {time:%Y-%m-%d-%H:%M:%S}
+#+Date:     {time:[%Y-%m-%d %a %H:%M]}
+#+STARTUP:  hidestars
+#+STARTUP:  odd
+#+OPTIONS:  padline:no
+#+OPTIONS:  toc:1
+#+filename: {path}
+#+Weather:  
+#+filetags: 
+#+Notes:    add a hidden note here.
+

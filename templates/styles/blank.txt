@@ -1,0 +1,2 @@
+nvemacs-filename: {title}
+nvemacs-key: b

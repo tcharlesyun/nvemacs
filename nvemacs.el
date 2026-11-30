@@ -4,7 +4,7 @@
 
 ;; Author: T. Charles Yun
 ;; Assisted-by: LLM/Claude Code (2026)
-;; Version: 0.0.7
+;; Version: 0.0.8
 ;; Package-Requires: ((emacs "29.1"))
 ;; Keywords: convenience, text, notes, Notational Velocity
 ;; URL: https://github.com/tcharlesyun/nvemacs
@@ -564,10 +564,59 @@ the whole block up to the end of its closing line; IBEG..IEND its inside
             (when (re-search-forward (if (eq type 'yaml) "^---[ \t]*$" "^\\+\\+\\+[ \t]*$") nil t)
               (list type (point-min) (match-end 0) ibeg (match-beginning 0)))))))))
 
+(defconst nvemacs--yaml-double-quoted "\"\\(\\(?:[^\"\\\\]\\|\\\\.\\)*\\)\""
+  "A double-quoted YAML scalar; group 1 is its text, escapes not undone.")
+(defconst nvemacs--yaml-single-quoted "'\\(\\(?:[^']\\|''\\)*\\)'"
+  "A single-quoted YAML scalar; group 1 is its text, '' not undone.")
+
+(defun nvemacs--yaml-unescape (quote text)
+  "TEXT of a YAML scalar in QUOTE (a string, \" or '), its escapes undone.
+Double quotes: \\\" \\\\ \\n \\t; single quotes: '' is one '."
+  (if (equal quote "'")
+      (string-replace "''" "'" text)
+    (replace-regexp-in-string
+     "\\\\\\(.\\)" (lambda (m) (pcase (aref m 1) (?n "\n") (?t "\t") (c (string c)))) text t t)))
+
 (defun nvemacs--md-unquote (s)
-  "Return S trimmed and without one pair of matching outer quotes."
+  "Return S trimmed and without one pair of matching outer quotes.
+The quoted text has its YAML escapes undone (`nvemacs--yaml-unescape')."
   (let ((s (string-trim s)))
-    (if (string-match "\\`\\([\"']\\)\\(.*\\)\\1\\'" s) (match-string 2 s) s)))
+    (cond ((string-match (concat "\\`" nvemacs--yaml-double-quoted "\\'") s)
+           (nvemacs--yaml-unescape "\"" (match-string 1 s)))
+          ((string-match (concat "\\`" nvemacs--yaml-single-quoted "\\'") s)
+           (nvemacs--yaml-unescape "'" (match-string 1 s)))
+          (t s))))
+
+(defconst nvemacs--yaml-plain-words '("y" "n" "yes" "no" "on" "off" "true" "false" "null" "~")
+  "Plain words YAML reads as true, false or null (YAML 1.1, 1.2), any case.")
+
+(defun nvemacs--yaml-scalar (s &optional flow)
+  "Return S as a YAML scalar: plain if YAML reads it back as S, else quoted.
+It is double-quoted, with \" and \\ escaped, when it has `: ' or ` #'
+inside or `:' at the end, starts with a YAML character or a space, ends
+with a space, is a word YAML reads as true, false or null, or reads as a
+number (hex, binary, .inf and 1e3 included), date or time.  With FLOW
+\(an item of a [a, b] list), commas and brackets need quotes too.
+The user's rule, 2026-11-29: front matter stays valid YAML for GitHub
+and Markdown viewers, and plain values stay plain."
+  (if (or (string-empty-p s)
+          (not (or (string-match-p "\\`[][{},#&*!|>'\"%@`?: \t-]" s)
+                   (string-match-p "[ \t]\\'" s)
+                   (string-match-p ":\\(?:[ \t]\\|\\'\\)" s)
+                   (string-match-p "[ \t]#" s)
+                   (string-match-p "[\n\r]" s)
+                   (member (downcase s) nvemacs--yaml-plain-words)
+                   ;; Numbers in any YAML form (0x1F, 1e3, 1_000, 12:30, 3rd too,
+                   ;; erring safe), .inf and .nan, and dates with a time after.
+                   (string-match-p "\\`[-+]?\\.?[0-9][^ \t]*\\'" s)
+                   (string-match-p "\\`[-+]?\\.\\(?:[Ii][Nn][Ff]\\|[Nn][Aa][Nn]\\)\\'" s)
+                   (string-match-p "\\`[0-9]\\{4\\}-[0-9][0-9]?-[0-9][0-9]?\\(?:[Tt \t]\\|\\'\\)" s)
+                   (and flow (string-match-p "[][{},]" s)))))
+      s
+    (concat "\""
+            (replace-regexp-in-string
+             "[\"\\\\\n]" (lambda (m) (if (equal m "\n") "\\n" (concat "\\" m))) s t t)
+            "\"")))
 
 (defun nvemacs--md-list-items (s)
   "Items of S, the inside of a flow list: `a, \"b c\"' -> (\"a\" \"b c\")."
@@ -762,9 +811,13 @@ lines that matter, so a long note costs little (see
               :problems (append late (car checked)))))))
 
 (defun nvemacs--value-scalar (s)
-  "Return front-matter value S without quotes or a trailing comment."
-  (let ((s (string-trim s)))
-    (cond ((string-match "\\`\\([\"']\\)\\(.*?\\)\\1\\(?:[ \t]+#.*\\)?\\'" s) (match-string 2 s))
+  "Return front-matter value S without quotes or a trailing comment.
+A quoted value has its YAML escapes undone (`nvemacs--yaml-unescape')."
+  (let ((s (string-trim s)) (after "\\(?:[ \t]+#.*\\)?\\'"))
+    (cond ((string-match (concat "\\`" nvemacs--yaml-double-quoted after) s)
+           (nvemacs--yaml-unescape "\"" (match-string 1 s)))
+          ((string-match (concat "\\`" nvemacs--yaml-single-quoted after) s)
+           (nvemacs--yaml-unescape "'" (match-string 1 s)))
           ((string-match "[ \t]+#.*\\'" s) (substring s 0 (match-beginning 0)))
           (t s))))
 
@@ -2598,7 +2651,10 @@ date that cannot be read."
            or `unclear' (a minus before an AND group, -(a b))
 :warning   nil, or why it runs with a warning: `negative-or' (a minus
            inside OR, which matches almost every note) or `and-word'
-           (AND typed in a group, searched as the word)")
+           (AND typed in a group, searched as the word)
+:bare      the first token still being typed, a prefix with no value
+           (tag:, -dir:) or a lone `-': skipped by the search, refused
+           by Return")
 
 (defun nvemacs--token-node (tk)
   "Return token TK, (TEXT . QUOTE-AT), as a search node, or nil.
@@ -2606,11 +2662,18 @@ date that cannot be read."
 `nvemacs--query-item') and (not NODE) leaves either out.  nil is a
 token still being typed: a bare prefix or a lone `-'."
   (let ((tok (car tk)) (at (cdr tk)))
-    (if (and (string-match "\\`\\(-?\\)\\(tag\\|key\\|meta\\|dir\\|created\\|added\\|modified\\):\\(.*\\)\\'" tok)
+    (if (and (string-match "\\`\\(-?\\)\\(tag\\|key\\|meta\\|dir\\|created\\|date\\|added\\|modified\\):\\(.*\\)\\'" tok)
              (or (null at) (>= at (1+ (match-end 2)))))
         (let* ((neg (equal (match-string 1 tok) "-"))
-               (kind (intern (match-string 2 tok)))
-               (item (nvemacs--query-item kind (match-string 3 tok))))
+               (name (match-string 2 tok))
+               ;; date: is created: by another name: the Created date, read
+               ;; from #+date: or date: when there is no #+created:.  The
+               ;; filter keeps the text as typed.
+               (kind (if (equal name "date") 'created (intern name)))
+               (v (match-string 3 tok))
+               (item (nvemacs--query-item kind v)))
+          (when (and (consp item) (stringp (nth 1 item)))
+            (setq item (cons (car item) (cons (format "%s:%s" name v) (cddr item)))))
           (when item
             (when (and (eq (car-safe item) 'bad) (not nvemacs--query-bad))
               (setq nvemacs--query-bad (nth 1 item)))
@@ -2644,7 +2707,8 @@ in `nvemacs--query-syntax'."
                    ('and (note :warning 'and-word) (push (list 'word "and" nil) seg))
                    ((or 'open 'neg-open)
                     (let ((g (read-group (eq tk 'neg-open)))) (when g (push g seg))))
-                   (_ (let ((nd (nvemacs--token-node tk))) (when nd (push nd seg)))))))
+                   (_ (let ((nd (nvemacs--token-node tk)))
+                        (if nd (push nd seg) (note :bare (car tk))))))))
              (ignore in-group)
              (nreverse (cons (nreverse seg) segs))))
          (read-group (neg)
@@ -2722,7 +2786,7 @@ the same kind merges into it, and a double minus cancels."
   "Split QUERY into (TERMS INCLUDE EXCLUDE).
 TERMS are the text terms, a quoted phrase being one term.  INCLUDE and
 EXCLUDE are the filters of the prefixes `tag:', `key:', `meta:', `dir:',
-`created:', `added:' and `modified:', and of the same with `-' (see
+`created:' (or `date:'), `added:' and `modified:', and of the same with `-' (see
 `nvemacs--query-item').  EXCLUDE also holds negated words, (word TEXT
 WORD).  A bare prefix or a lone `-' is ignored while it is being typed.
 Any other colon, and anything quoted, is plain text.
@@ -3078,6 +3142,7 @@ restores the search you typed."
   "C-c C-v" #'nvemacs-layout-cycle
   "C-c C-l" #'nvemacs-notelist-refresh
   "C-c C-n" #'nvemacs-note-new
+  "C-c C-m" #'nvemacs-note-new-in-style
   "C-c C-r" #'nvemacs-note-rename
   "C-c C-w" #'nvemacs-note-move                   ; as Org's refile
   "C-c C-x C-a" #'nvemacs-note-move-outside       ; as Org's archive
@@ -3209,7 +3274,7 @@ scroll, and the remembered note counts."
       nvemacs--selected-id
     (and (not (nvemacs--in-query-p)) (nvemacs--row-id))))
 
-(defun nvemacs--on-search-line-p ()
+(defun nvemacs--on-searchbar-p ()
   "Return non-nil if nothing is selected: commands act from the searchbar."
   (if (or nvemacs--view-free (not (eq (window-buffer) (current-buffer))))
       (null nvemacs--selected-id)
@@ -3496,7 +3561,7 @@ the length of the text it replaced.  The search history sees each edit."
     (nvemacs--history-edit (< (- end beg) len))
     ;; A new search selects nothing: blank the notecontent at once, so a search
     ;; with no matches never sits beside an unrelated note.
-    (nvemacs--clear-pane)
+    (nvemacs--clear-notecontent)
     (nvemacs--schedule-search)))
 
 (defun nvemacs--window-size (&optional win)
@@ -4366,6 +4431,29 @@ area; they state the rule, and every one points to USAGE.org, where
                 (format "Return does not create a note from a search with parentheses.  C-c C-n creates one titled with the search.  %s."
                         nvemacs--usage-pointer))))))
 
+(defconst nvemacs--prefix-examples
+  '(("tag" . "tag:work") ("key" . "key:title") ("meta" . "meta:author")
+    ("dir" . "dir:work") ("created" . "created:2026-11") ("date" . "date:2026-11")
+    ("added" . "added:2026-11") ("modified" . "modified:2026-11"))
+  "A value for each search prefix, for the message of a bare one.")
+
+(defun nvemacs--bare-say (token)
+  "Say in the echo area that TOKEN, still being typed, needs more.
+TOKEN is a prefix with no value, such as tag: or -dir:, or a lone `-'.
+Return opens nothing then, as for an empty group: tag: alone shows every
+note, and Return would open the newest, which need not hold \"tag:\"."
+  (let* ((minus (equal token "-"))
+         (name (and (not minus) (string-remove-suffix ":" (string-remove-prefix "-" token))))
+         (section (if minus "Boolean search" "Search prefixes")))
+    (setq nvemacs--usage-section section)
+    (let ((message-log-max nil))
+      (message "%s"
+               (if minus
+                   (format "A minus needs what to leave out after it, as in -whale.  See \"%s\" in USAGE.org (M-x nvemacs-usage)."
+                           section)
+                 (format "%s: needs a value, as in %s.  See \"%s\" in USAGE.org (M-x nvemacs-usage)."
+                         name (alist-get name nvemacs--prefix-examples nil nil #'equal) section))))))
+
 (defun nvemacs--search ()
   "Run the current query in the current sort; the selection survives it.
 A search rejected for its groups does not run: the notelist stays as it
@@ -5146,7 +5234,7 @@ The search history sees the deleted text as a search cleared."
 
 (defun nvemacs--target-path ()
   "Path of the selected note, or of the first row when none is selected."
-  (let ((id (if (nvemacs--on-search-line-p) (car nvemacs--shown) (nvemacs--selection))))
+  (let ((id (if (nvemacs--on-searchbar-p) (car nvemacs--shown) (nvemacs--selection))))
     (and id (caar (sqlite-select (nvemacs--db) "SELECT path FROM meta WHERE id = ?" (list id))))))
 
 ;;;; Layout
@@ -5242,6 +5330,11 @@ are not known to be safe (see `enable-local-variables')."
         (hack-local-variables 'no-mode)
         (when font-lock-mode (font-lock-flush))))))
 
+(defconst nvemacs--docs-header
+  " nvEmacs docs · read-only: an upgrade replaces this folder"
+  "The header line of a note in nvEmacs's docs folder.
+Emacs's own \"Buffer is read-only\" does not say why.")
+
 (defun nvemacs--visit (path &optional preview)
   "Return a buffer visiting PATH, marked as owned if nvEmacs created it.
 Only an owned buffer has its edits held in a temp file and re-indexes
@@ -5260,6 +5353,8 @@ variables; the others wait until the cursor enters the note."
     (with-current-buffer buf
       (unless existing (setq nvemacs--owned t))
       (when nvemacs--owned (nvemacs--note-attach))
+      (when (nvemacs--docs-path-p path)
+        (setq buffer-read-only t header-line-format nvemacs--docs-header))
       (when hold
         (setq nvemacs--locals-held t)
         (add-hook 'post-command-hook #'nvemacs--locals-release nil t))
@@ -5383,7 +5478,7 @@ the \"No note selected\" placeholder."
         (select-window lw))))
   (nvemacs--sweep))
 
-(defun nvemacs--show-in-pane (path &optional select)
+(defun nvemacs--show-in-notecontent (path &optional select)
   "Show the note at PATH in the notecontent; SELECT moves the cursor there.
 Without SELECT this is a preview (see `nvemacs--visit').  The note it
 replaces is closed if nvEmacs opened it and it is unmodified."
@@ -5398,7 +5493,7 @@ replaces is closed if nvEmacs opened it and it is unmodified."
 
 (defvar-local nvemacs--on-row nil "Non-nil if point was on a result row after the last command.")
 
-(defun nvemacs--clear-pane ()
+(defun nvemacs--clear-notecontent ()
   "Show \"No note selected\" in the notecontent (nothing is selected).
 The home page stays while it is up: only selecting or opening a note
 ends it."
@@ -5419,7 +5514,7 @@ note is selected at start), and scrolling the notelist changes nothing."
         ;; Compare with what the notecontent shows now, not with the last path
         ;; previewed: the sweep may have closed it.
         (unless (or (null path) (eq (window-buffer nw) (find-buffer-visiting path)))
-          (nvemacs--show-in-pane path))))))
+          (nvemacs--show-in-notecontent path))))))
 
 (defun nvemacs--schedule-preview ()
   "Preview the selected row in the notecontent after `nvemacs-preview-delay'."
@@ -5446,11 +5541,11 @@ note stays shown."
   ;; scroll the notelist sideways.  M-> and C-n past the end land there.
   (when (and nvemacs--shown (eobp)) (goto-char (line-beginning-position)))
   (nvemacs--selection-update)
-  (let ((on-row (not (nvemacs--on-search-line-p))))
+  (let ((on-row (not (nvemacs--on-searchbar-p))))
     ;; On a real row: a click on the prompt selects nothing.
     (when (and on-row (nvemacs--selection)) (nvemacs--set-fparam 'nvemacs-homepage-up nil))
     (when (and nvemacs--on-row (not on-row) (not (eq this-command 'nvemacs-searchbar-return)))
-      (nvemacs--clear-pane))
+      (nvemacs--clear-notecontent))
     (setq nvemacs--on-row on-row))
   (nvemacs--grow-near-bottom)
   (when nvemacs-show-selected-title (nvemacs--show-selected-title))
@@ -5514,7 +5609,7 @@ killing the note does."
 (defun nvemacs--note-open-1 (command)
   "Open the selected note, or start one, for COMMAND."
   (let* ((path (nvemacs--target-path))
-         (typed (and (nvemacs--on-search-line-p) (not nvemacs--selected-title)))
+         (typed (and (nvemacs--on-searchbar-p) (not nvemacs--selected-title)))
          (syntax (and typed (nvemacs--query-check (nvemacs--search-text)))))
     (cond
      ((and typed (string-empty-p (string-trim (nvemacs--query))))
@@ -5524,6 +5619,7 @@ killing the note does."
      ;; group; and no note is named after the search.  C-c C-n still is.
      ((plist-get syntax :rejected) (nvemacs--boolean-say (plist-get syntax :rejected)))
      ((plist-get syntax :empty) (nvemacs--boolean-say 'empty))
+     ((plist-get syntax :bare) (nvemacs--bare-say (plist-get syntax :bare)))
      ((and (null path) (null nvemacs--shown) (plist-get syntax :grouped))
       (nvemacs--boolean-say 'no-note))
      ((and (null path) (null nvemacs--shown))
@@ -5539,7 +5635,7 @@ The note takes the frame in the list-only arrangement, and always for
 `nvemacs-note-open-full-frame'."
   (nvemacs--history-end 'opened)
   (if (and (nvemacs--note-window) (not nvemacs--open-full-frame))
-      (nvemacs--show-in-pane path t)
+      (nvemacs--show-in-notecontent path t)
     (nvemacs--set-fparam 'nvemacs-homepage-up nil)
     (let ((buf (nvemacs--visit path)))
       (nvemacs--set-fparam 'nvemacs-l1 (cons (current-window-configuration) buf))
@@ -5624,7 +5720,7 @@ on its row the searchbar shows its title, as on any selected row."
        (id (nvemacs--show-id id)
            (when (eql (nvemacs--row-id) id) (setq nvemacs--selected-id id)))
        ((and (eq nvemacs-searchbar-return-shows 'typed) (nvemacs--return-typed-empty-p))
-        (nvemacs--clear-pane))))))
+        (nvemacs--clear-notecontent))))))
 
 ;;;###autoload
 (defun nvemacs-searchbar-return ()
@@ -5810,8 +5906,10 @@ and close the placeholder and the unmodified notes nvEmacs opened
 
 (defcustom nvemacs-new-note-directory nil
   "Directory where new notes go.
-nil means the first of `nvemacs-watched-directories'.  It must be
-inside a watched directory, or nvEmacs could not find the note again."
+nil means the folder chosen with `nvemacs-index-folder-new-notes', else
+the first watched folder nvEmacs may write in (never its docs folder).
+It must be inside a watched directory, or nvEmacs could not find the
+note again."
   :type '(choice (const nil) directory)
   :package-version '(nvemacs . "0.0.2"))
 
@@ -5819,36 +5917,96 @@ inside a watched directory, or nvEmacs could not find the note again."
   (file-name-directory (or load-file-name buffer-file-name default-directory))
   "Directory nvemacs.el was loaded from.")
 
-(defcustom nvemacs-template-directory
-  (expand-file-name "templates/" nvemacs--directory)
-  "Directory of the template files for new notes.
-The default is the templates shipped with nvEmacs (note.org, note.md,
-note.txt).  Keep your own outside the watched directories, or in a
-hidden subdirectory, so they are not indexed as notes."
+;;;; The docs folder: watched at first, read-only
+
+(defun nvemacs--docs-folder ()
+  "The docs/ folder installed beside nvemacs.el, as a directory name, or nil.
+A first start watches it, so the manual can be searched at once."
+  (let ((d (expand-file-name "docs/" nvemacs--directory)))
+    (and (file-directory-p d) (file-name-as-directory (abbreviate-file-name d)))))
+
+(defun nvemacs--docs-path-p (path)
+  "Non-nil if PATH is in nvEmacs's docs folder.
+An upgrade replaces that folder, so nvEmacs never writes in it: its
+notes open read-only and no note is created, moved or renamed there."
+  (let ((d (nvemacs--docs-folder)))
+    (and d path
+         (string-prefix-p (file-name-as-directory (file-truename d))
+                          (file-truename (expand-file-name path))))))
+
+(defun nvemacs--check-writable (command path)
+  "Signal an error from COMMAND if note PATH is in the docs folder."
+  (when (nvemacs--docs-path-p path)
+    (nvemacs--command-error
+     command
+     (format "requires a note outside nvEmacs's docs folder, and %s is in it (an upgrade replaces that folder)"
+             (file-name-nondirectory path))
+     "Choose a note in your own notes folder")))
+
+(defun nvemacs--writable-folders ()
+  "The watched folders nvEmacs may write in: all but the docs folder."
+  (cl-remove-if #'nvemacs--docs-path-p nvemacs-watched-directories))
+
+(defun nvemacs--folders-sorted (list)
+  "LIST in the order nvEmacs keeps and shows the watched folders.
+The user's folders come in alphabetical order, ignoring case, and the
+docs folder after them: the order folders were entered in means nothing
+once the folder for new notes is its own setting."
+  (append (sort (copy-sequence (cl-remove-if #'nvemacs--docs-path-p list))
+                (lambda (a b) (string< (downcase a) (downcase b))))
+          (cl-remove-if-not #'nvemacs--docs-path-p list)))
+
+(defun nvemacs--new-notes-due (list)
+  "The folder for new notes to keep with the watched folders LIST.
+That is the one kept already, or the watched folder holding it, while
+there is one; else the first folder in LIST nvEmacs may write in, which
+at a first start is the first one entered."
+  (let ((chosen (nvemacs--setting 'new-note-folder))
+        (writable (cl-remove-if #'nvemacs--docs-path-p list)))
+    (or (and chosen (cl-find-if (lambda (w) (file-in-directory-p chosen w)) writable))
+        (car writable))))
+
+(defun nvemacs--new-notes-where ()
+  "The folder new notes go in, or nil if there is none.
+That is `nvemacs-new-note-directory' if the init file sets it, else the
+folder kept in settings.eld (see `nvemacs-index-folder-new-notes'), else
+the first watched folder nvEmacs may write in."
+  (let ((writable (nvemacs--writable-folders)))
+    (or (and nvemacs-new-note-directory
+             (file-name-as-directory (abbreviate-file-name
+                                      (expand-file-name nvemacs-new-note-directory))))
+        (car (member (nvemacs--setting 'new-note-folder) writable))
+        (car writable))))
+
+(defun nvemacs--new-notes-folder (command)
+  "The folder new notes go in, or an error from COMMAND if there is none.
+See `nvemacs--new-notes-where'."
+  (or (nvemacs--new-notes-where)
+      (nvemacs--command-error
+       command
+       "requires a notes folder nvEmacs may write in, and only its docs folder is watched"
+       "Add your notes folder with M-x nvemacs-index-folder-add and then re-run the command")))
+
+(defconst nvemacs--shipped-templates (expand-file-name "templates/" nvemacs--directory)
+  "The templates shipped with nvEmacs: the home pages, and styles/.")
+
+(defcustom nvemacs-template-directory nvemacs--shipped-templates
+  "Directory of your templates: the home page, and styles/ for new notes.
+The default is the templates shipped with nvEmacs.  A home page template
+not found here is taken from the shipped ones; a styles/ folder here
+replaces the shipped styles.  Keep it outside the watched directories, or
+in a hidden subdirectory, so the templates are not indexed as notes."
   :type 'directory
-  :package-version '(nvemacs . "0.0.2"))
+  :package-version '(nvemacs . "0.0.8"))
 
-(defcustom nvemacs-new-note-extension "org"
-  "Extension of blank new notes.
-A blank note is one whose naming style names no template file."
-  :type 'string
-  :package-version '(nvemacs . "0.0.2"))
-
-(defcustom nvemacs-new-note-naming-styles
-  '((diary :filename "{time:%Y-%m-%d-%Hh%Mm}-{title}" :template "note.org")
-    (topic :filename "{title}" :template "note.org"))
-  "Naming styles: NAME :filename PATTERN [:directory D] [:template F].
-The template file (in `nvemacs-template-directory') gives the new note its
-text and extension; a style without :template starts a blank note with
-`nvemacs-new-note-extension'.  Placeholders: {title}, {time:FORMAT};
-templates also {path} and {author} (the variable `user-full-name')."
-  :type '(alist :key-type symbol :value-type plist)
-  :package-version '(nvemacs . "0.0.2"))
-
-(defcustom nvemacs-new-note-naming-style-default 'diary
-  "Style used by \\<nvemacs-mode-map>\\[nvemacs-note-open] and \\[nvemacs-note-new]."
-  :type 'symbol
-  :package-version '(nvemacs . "0.0.2"))
+(defun nvemacs--template-file (name)
+  "NAME in `nvemacs-template-directory', else among the shipped templates.
+NAME ending in / is a folder.  Return nil if neither has it."
+  (let ((ok (if (directory-name-p name) #'file-directory-p #'file-readable-p)))
+    (cl-find-if ok (delete-dups
+                    (delq nil (list (and nvemacs-template-directory
+                                         (expand-file-name name nvemacs-template-directory))
+                                    (expand-file-name name nvemacs--shipped-templates)))))))
 
 (defconst nvemacs--reserved-names
   '("CON" "PRN" "AUX" "NUL" "COM1" "COM2" "COM3" "COM4" "COM5" "COM6" "COM7" "COM8" "COM9"
@@ -5867,42 +6025,210 @@ leading dot; reserved names get a `_'."
          (s (replace-regexp-in-string "\\`[-_.]+\\|[-_]+\\'" "" s)))
     (if (member (upcase s) nvemacs--reserved-names) (concat s "_") s)))
 
-(defun nvemacs--expand (template title time path)
-  "Fill the placeholders in TEMPLATE and return the result.
-{title} becomes TITLE, {path} PATH, {author} the variable
-`user-full-name', and {time:FORMAT} TIME formatted with FORMAT."
-  (let ((re "{\\(title\\|path\\|author\\|time:\\([^}]*\\)\\)}"))
+(defconst nvemacs--placeholder-regexp "{\\(?:time:\\([^}\n]*\\)\\|\\([a-z-]+\\)\\)}"
+  "A {NAME} or {time:FORMAT} placeholder in a template.")
+
+(defun nvemacs--fill (template values &optional time)
+  "Fill the placeholders of TEMPLATE and return the result.
+{NAME} takes NAME's value in the alist VALUES, {NAME-yaml} that value
+as a YAML scalar (`nvemacs--yaml-scalar'), and {time:FORMAT} TIME
+\(default now) formatted with FORMAT.  Any other {word} is left as
+written, and the values go in as written.  The home page and new notes
+are filled by this one function."
+  (let ((time (or time (current-time))))
     (replace-regexp-in-string
-     re (lambda (m)
-          (save-match-data
-            (string-match re m)
-            (let ((key (match-string 1 m)))
-              (cond ((equal key "title") title)
-                    ((equal key "path") (or path ""))
-                    ((equal key "author") (or user-full-name ""))
-                    (t (format-time-string (match-string 2 m) time))))))
+     nvemacs--placeholder-regexp
+     (lambda (m)
+       (save-match-data
+         (string-match nvemacs--placeholder-regexp m)
+         (if (match-beginning 1)
+             (format-time-string (match-string 1 m) time)
+           (let* ((name (match-string 2 m))
+                  (v (assoc name values))
+                  (base (and (not v) (string-suffix-p "-yaml" name)
+                             (assoc (string-remove-suffix "-yaml" name) values))))
+             (cond (v (cdr v))
+                   (base (nvemacs--yaml-scalar (cdr base)))
+                   (t m))))))
      template t t)))
 
+(defun nvemacs--note-values (title path)
+  "The values a new note's template is filled with: TITLE and PATH.
+{author} is the variable `user-full-name'."
+  `(("title" . ,title) ("path" . ,(or path "")) ("author" . ,(or user-full-name ""))))
+
 (defun nvemacs--style-filename (pattern title time ext)
-  "Return the filename for TITLE made by naming-style PATTERN.
+  "Return the filename for TITLE made by a style's PATTERN.
 The filename has no directory and no extension.  TIME fills the time
-fields; an empty TITLE leaves a bare time stamp.  With `.EXT' added,
-it is at most 255 bytes, cut at a character boundary."
-  (let* ((name (nvemacs--expand pattern (nvemacs--title-to-filename title) time nil))
+fields; an empty TITLE leaves a bare time stamp, and so does a pattern
+that makes nothing else.  With `.EXT' added, it is at most 255 bytes,
+cut at a character boundary."
+  (let* ((name (nvemacs--fill pattern `(("title" . ,(nvemacs--title-to-filename title))) time))
          (name (replace-regexp-in-string "[-_]+\\'" "" name))
+         (name (if (string-empty-p name) (format-time-string "%Y-%m-%d-%Hh%Mm" time) name))
          (max (- 255 1 (string-bytes ext))))
     (while (> (string-bytes name) max) (setq name (substring name 0 -1)))
     (replace-regexp-in-string "[-_]+\\'" "" name)))
 
 (defun nvemacs--style-directory (style)
-  "Return the directory where notes of naming STYLE go.
-That is the style's :directory, relative to
-`nvemacs-new-note-directory' or else the first watched directory."
-  (let ((base (file-name-as-directory
-               (expand-file-name (or nvemacs-new-note-directory
-                                     (car nvemacs-watched-directories)))))
-        (d (plist-get style :directory)))
-    (file-name-as-directory (if d (expand-file-name d base) base))))
+  "Return the directory where notes of STYLE go (`nvemacs--style-folder').
+Without a folder for new notes, signal the error that says how to add one."
+  (or (nvemacs--style-folder style)
+      (nvemacs--new-notes-folder 'nvemacs-note-new)))
+
+;;;; Styles: the template files in styles/
+;;
+;; Each file in the styles/ folder of the template directory is a style,
+;; named by its file name: journal.org is the journal style.  Its first
+;; lines may be settings, `nvemacs-KEY: VALUE', left out of the note; the
+;; block ends at the first other line.  The rest is the new note's text,
+;; copied as written with its placeholders filled.  The user's decision,
+;; 2026-11-29: a new kind of note is one new file.
+
+(defconst nvemacs--style-settings '("filename" "key" "folder")
+  "The settings a style file may have, as `nvemacs-NAME:' lines.")
+
+(defun nvemacs--style-read (file)
+  "Read the style FILE.  Return the style, a plist, or a string: the problem.
+The plist has :name, :file, :ext, :filename, :key, :folder and :text;
+:key is a string here (see `nvemacs--styles')."
+  (let ((ext (file-name-extension file))
+        (shown (nvemacs--short-path file)))
+    (if (not (member ext nvemacs-import-extensions))
+        (format "%s would make a .%s file, which is not a note type (%s)"
+                shown (or ext "") (string-join nvemacs-import-extensions ", "))
+      (condition-case nil
+          (with-temp-buffer
+            (let ((coding-system-for-read 'utf-8)) (insert-file-contents file))
+            (let ((style (list :name (file-name-base file) :file file :ext ext
+                               :filename "{title}"))
+                  (bad nil))
+              (goto-char (point-min))
+              (while (looking-at "nvemacs-\\([a-z-]*\\):[ \t]*\\(.*?\\)[ \t]*$")
+                (let ((k (match-string 1)) (v (match-string 2)))
+                  (if (member k nvemacs--style-settings)
+                      (setq style (plist-put style (intern (concat ":" k)) v))
+                    (setq bad (or bad k))))
+                (forward-line 1))
+              (if bad
+                  (format "%s has an unknown setting nvemacs-%s (it may have %s)"
+                          shown bad (mapconcat (lambda (k) (concat "nvemacs-" k)) nvemacs--style-settings ", "))
+                (plist-put style :text (buffer-substring-no-properties (point) (point-max))))))
+        (file-error (format "%s could not be read" shown))))))
+
+(defun nvemacs--styles ()
+  "The styles, by name, and their problems: (STYLES . PROBLEMS).
+STYLES come from the styles/ folder of `nvemacs-template-directory', or
+the shipped one; a style's :key is its character.  PROBLEMS is an alist
+\(NAME . TEXT).  A file with a problem is not a style; a key that is
+taken or not one letter or digit gives way to the next free digit."
+  (let* ((dir (nvemacs--template-file "styles/"))
+         (files (and dir (directory-files dir t "\\`[^.#].*[^~#]\\'")))
+         (styles nil) (problems nil))
+    (dolist (f (sort (cl-remove-if #'file-directory-p files) #'string<))
+      (let ((r (nvemacs--style-read f)) (name (file-name-base f)))
+        (cond ((stringp r) (push (cons name r) problems))
+              ((nvemacs--style-named name styles)
+               (push (cons name (format "%s has the same name as %s, which is used"
+                                        (nvemacs--short-path f)
+                                        (file-name-nondirectory
+                                         (plist-get (nvemacs--style-named name styles) :file))))
+                     problems))
+              (t (push r styles)))))
+    (setq styles
+          (cl-remove-if (lambda (st)
+                          (let ((why (nvemacs--style-folder-problem st)))
+                            (when why (push (cons (plist-get st :name) why) problems))))
+                        (nreverse styles)))
+    ;; The keys the files ask for, in name order; then free digits.
+    (let ((taken nil) (gave-way nil))
+      (dolist (s styles)
+        (let ((k (plist-get s :key)))
+          (cond ((null k))
+                ((not (string-match-p "\\`[a-zA-Z0-9]\\'" k))
+                 (push (cons s (format "key %s is not one letter or digit" k)) gave-way))
+                ((assq (aref k 0) taken)
+                 (push (cons s (format "key %s is taken by %s" k (cdr (assq (aref k 0) taken))))
+                       gave-way))
+                (t (push (cons (aref k 0) (plist-get s :name)) taken)))))
+      (setq styles
+            (mapcar (lambda (s)
+                      (let* ((k (plist-get s :key))
+                             (own (and k (= (length k) 1) (not (assq s gave-way))
+                                       (equal (cdr (assq (aref k 0) taken)) (plist-get s :name))
+                                       (aref k 0)))
+                             (key (or own
+                                      (let ((d (cl-find-if-not (lambda (c) (assq c taken))
+                                                               "1234567890")))
+                                        (when d (push (cons d (plist-get s :name)) taken))
+                                        d)))
+                             (why (cdr (assq s gave-way))))
+                        (when why
+                          (push (cons (plist-get s :name)
+                                      (format "%s: its %s, so it is %s"
+                                              (nvemacs--short-path (plist-get s :file)) why
+                                              (if key (string key) "not on a key")))
+                                problems))
+                        (plist-put (copy-sequence s) :key key)))
+                    styles)))
+    (cons styles (nreverse problems))))
+
+(defun nvemacs--style-folder (style)
+  "The folder STYLE's notes go in, or nil without a folder for new notes.
+`nvemacs-folder:' is inside the folder for new notes; a full path is
+used as written."
+  (let ((base (nvemacs--new-notes-where)) (d (plist-get style :folder)))
+    (cond ((and d (file-name-absolute-p (substitute-in-file-name d)))
+           (file-name-as-directory (expand-file-name (substitute-in-file-name d))))
+          (base (file-name-as-directory
+                 (if d (expand-file-name d (expand-file-name base)) (expand-file-name base)))))))
+
+(defun nvemacs--style-folder-problem (style)
+  "Why STYLE cannot be offered because of its folder, or nil.
+Its notes must land inside a watched folder, and not the docs folder."
+  (let ((dir (and (plist-get style :folder) (nvemacs--style-folder style))))
+    (when dir
+      (let ((probe (expand-file-name (concat "x." (plist-get style :ext)) dir)))
+        (cond ((nvemacs--docs-path-p probe)
+               (format "%s has nvemacs-folder: %s, which is in nvEmacs's docs folder"
+                       (nvemacs--short-path (plist-get style :file)) (plist-get style :folder)))
+              ((not (nvemacs--watched-note-p probe))
+               (format "%s has nvemacs-folder: %s, which is not inside a watched folder"
+                       (nvemacs--short-path (plist-get style :file)) (plist-get style :folder))))))))
+
+(defun nvemacs--style-named (name styles)
+  "The style called NAME among STYLES, or nil."
+  (cl-find name styles :key (lambda (s) (plist-get s :name)) :test #'equal))
+
+(defun nvemacs--style-default-name ()
+  "The name of the style new notes use: the one chosen, else journal."
+  (or (nvemacs--setting 'new-note-style) "journal"))
+
+(defun nvemacs--style-default (command &optional all)
+  "The style new notes use, or an error from COMMAND if it has none.
+That is the style chosen with `nvemacs-note-style-default-set', else
+journal, else the first.  If that style's file has a problem, the error
+names it, so no note is made silently in another style.  ALL is
+`nvemacs--styles', if read already."
+  (let* ((all (or all (nvemacs--styles)))
+         (name (nvemacs--style-default-name))
+         (problem (cdr (assoc name (cdr all)))))
+    (cond ((nvemacs--style-named name (car all)))
+          ((and problem (not (nvemacs--style-named name (car all))))
+           (nvemacs--command-error
+            command (format "requires a readable %s style, and %s" name problem)
+            "Fix the style's file, or choose another style with M-x nvemacs-note-style-default-set"))
+          ((car (car all)))
+          (t (nvemacs--styles-none command)))))
+
+(defun nvemacs--styles-none (command)
+  "Signal from COMMAND that there is no style to make a note with."
+  (nvemacs--command-error
+   command
+   (format "requires a style for new notes, and %s has none"
+           (abbreviate-file-name (or (nvemacs--template-file "styles/")
+                                     (expand-file-name "styles/" nvemacs-template-directory))))
+   "Add a template file to the styles/ folder of nvemacs-template-directory"))
 
 (defun nvemacs--existing-file (dir name)
   "Path of NAME in DIR compared case-insensitively (APFS), or nil."
@@ -5958,45 +6284,43 @@ typed in and undone, is not kept."
 (put 'nvemacs--untouched-query 'permanent-local-hook t)
 (put 'nvemacs--trash-if-untouched 'permanent-local-hook t)
 
-(defun nvemacs-note-new (title)
-  "Create a note titled TITLE in the default naming style and open it.
-It opens as with `nvemacs-note-open'.  If the file already exists, it
-is opened instead.  The note is only a buffer until it is first typed
+(defun nvemacs-note-new (title &optional style)
+  "Create a note titled TITLE and open it.
+It is made in STYLE, or the default style (see
+`nvemacs-note-style-default-set'), from the style's template file.  It
+opens as with `nvemacs-note-open'.  If the file already exists, it is
+opened instead.  The note is only a buffer until it is first typed
 into: nothing is written for a note abandoned empty (auto-save writes
 it once modified), and one closed as it started, its typing undone,
 goes to the Trash."
-  (interactive (list (string-trim (with-current-buffer nvemacs--buffer-name
-                                    (nvemacs--search-text)))))
+  (interactive (list (nvemacs--searchbar-title)))
   (nvemacs--history-end 'opened)
-  (let* ((style (alist-get nvemacs-new-note-naming-style-default nvemacs-new-note-naming-styles))
+  (let* ((style (or style (nvemacs--style-default 'nvemacs-note-new)))
          (time (nvemacs--clock))
-         (tname (plist-get style :template))
-         (ext (if tname (file-name-extension tname) nvemacs-new-note-extension))
+         (ext (plist-get style :ext))
          (dir (nvemacs--style-directory style))
          (name (concat (nvemacs--style-filename (plist-get style :filename) title time ext) "." ext))
          (existing (nvemacs--existing-file dir name))
          (path (or existing (expand-file-name name dir))))
+    (nvemacs--check-writable 'nvemacs-note-new path)
     (unless (nvemacs--watched-note-p path)
       (nvemacs--command-error
        'nvemacs-note-new
        (format "requires a note type in a watched folder, and %s is not"
                (nvemacs--short-path path))
-       "Check nvemacs-new-note-directory and the naming style, and then re-run the command"))
-    (let ((missing nil))
+       "Check the folder for new notes and the style's nvemacs-folder line, and then re-run the command"))
+    (when (or existing (file-directory-p dir)
+              (and (y-or-n-p (format "%s does not exist.  Create it (n cancels)? "
+                                     (abbreviate-file-name dir)))
+                   (progn (make-directory dir t) t))
+              (progn (message "nvEmacs: %s not created, so no note was made"
+                              (abbreviate-file-name dir))
+                     nil))
       (unless existing
-        ;; No :template: a blank note. A template file that cannot be read:
-        ;; a blank note too, and a message (a built-in Org
-        ;; text would be wrong in a .md note).
-        (let* ((tfile (and tname nvemacs-template-directory
-                           (expand-file-name tname nvemacs-template-directory)))
-               (text (cond ((null tname) "")
-                           ((and tfile (file-readable-p tfile))
-                            (with-temp-buffer (insert-file-contents tfile) (buffer-string)))
-                           (t (setq missing (or tfile tname)) "")))
-               (buf (nvemacs--visit path)))
+        (let ((buf (nvemacs--visit path)))
           (with-current-buffer buf
             (when (= (buffer-size) 0)
-              (insert (nvemacs--expand text title time path))
+              (insert (nvemacs--fill (plist-get style :text) (nvemacs--note-values title path) time))
               (normal-mode)                   ; major mode and #+STARTUP from the text
               (nvemacs-note-mode 1)
               (set-buffer-modified-p nil)
@@ -6006,13 +6330,119 @@ goes to the Trash."
               (add-hook 'kill-buffer-query-functions #'nvemacs--untouched-query nil t)
               (add-hook 'kill-buffer-hook #'nvemacs--trash-if-untouched nil t)
               (goto-char (point-max))))))
-      (nvemacs--open-path path)
-      (when missing
-        (nvemacs--command-message
-         'nvemacs-note-new
-         (format "requires the template %s, which was not found, so the note starts blank"
-                 (nvemacs--short-path missing))
-         "Set nvemacs-template-directory to the folder that holds it")))))
+      (nvemacs--open-path path))))
+
+(defun nvemacs--searchbar-title ()
+  "The Searchbar's text, trimmed: the title of a note made from it."
+  (string-trim (with-current-buffer nvemacs--buffer-name (nvemacs--search-text))))
+
+(defconst nvemacs--styles-buffer "*nvEmacs styles*"
+  "The buffer of the styles menu, \\<nvemacs-mode-map>\\[nvemacs-note-new-in-style].")
+
+(defun nvemacs--styles-menu-text (all title default)
+  "The text of the styles menu for ALL (see `nvemacs--styles').
+Each style's line shows the file a note titled TITLE would be; DEFAULT,
+the default style, comes first."
+  (let* ((styles (car all))
+         (ordered (if default (cons default (remq default styles)) styles))
+         (time (nvemacs--clock))
+         (label (lambda (s) (concat (plist-get s :name) (if (eq s default) " (default)" ""))))
+         (width (apply #'max 0 (mapcar (lambda (s) (length (funcall label s))) ordered))))
+    (concat
+     (if (string-empty-p title) "New note, untitled" (format "New note: %S" title))
+     "\n\n"
+     (mapconcat
+      (lambda (s)
+        (let* ((ext (plist-get s :ext))
+               (file (concat (plist-get s :folder)
+                             (nvemacs--style-filename (plist-get s :filename) title time ext)
+                             "." ext))
+               (dir (nvemacs--style-folder s)))
+          (format "  [%s] %s   %s%s"
+                  (if (plist-get s :key) (string (plist-get s :key)) "-")
+                  (string-pad (funcall label s) width) file
+                  (if (and dir (not (file-directory-p dir)))
+                      (format "   (%s does not exist yet)" (plist-get s :folder))
+                    ""))))
+      ordered "\n")
+     (if (cdr all)
+         (concat "\n\nNot offered:\n"
+                 (mapconcat (lambda (p) (concat "  " (substring-no-properties (cdr p)))) (cdr all) "\n"))
+       "")
+     "\n\nPress a key, or C-g / q to cancel.")))
+
+(defun nvemacs--styles-menu (all title)
+  "Show the styles menu for ALL and return the style picked, or nil.
+TITLE is the new note's title, for the file names shown.  A style's key
+picks it; \\[keyboard-quit] cancels, and so does q unless a style has it;
+SPC and DEL scroll; any other key rings the bell.  The window closes
+either way."
+  (let* ((styles (car all))
+         (default (nvemacs--style-named (nvemacs--style-default-name) styles))
+         (buf (get-buffer-create nvemacs--styles-buffer))
+         (win nil))
+    (with-current-buffer buf
+      (let ((inhibit-read-only t))
+        (erase-buffer)
+        (insert (nvemacs--styles-menu-text all title default))
+        (goto-char (point-min)))
+      (setq buffer-read-only t))
+    (unwind-protect
+        (progn
+          (setq win (display-buffer buf '((display-buffer-at-bottom)
+                                          (window-height . fit-window-to-buffer)
+                                          (inhibit-same-window . t))))
+          (catch 'picked
+            (while t
+              (let* ((more (and (window-live-p win)
+                                (not (pos-visible-in-window-p (with-current-buffer buf (point-max)) win))))
+                     (k (condition-case nil
+                            (read-key (concat "Style key" (if more ", SPC/DEL scroll" "") ": "))
+                          (quit ?\C-g))))
+                (let ((hit (and (characterp k)
+                                (cl-find k styles :key (lambda (s) (plist-get s :key))))))
+                  (cond ((eq k ?\C-g) (throw 'picked nil))
+                        (hit (throw 'picked hit))   ; a style's own q wins over cancel
+                        ((eq k ?q) (throw 'picked nil))
+                        ((and (memq k '(?\s ?\d)) (window-live-p win))
+                         (with-selected-window win
+                           (ignore-errors (if (eq k ?\s) (scroll-up-command) (scroll-down-command)))))
+                        (t (ding))))))))
+      (when (window-live-p win) (quit-window nil win))
+      (kill-buffer buf))))
+
+(defun nvemacs-note-new-in-style ()
+  "Choose a style from a menu, and create a note in it.
+The menu shows each style's key, name and the file it would make, the
+default style first, and any style file with a problem, with why.  The
+note is titled with the Searchbar's text, as with
+\\<nvemacs-mode-map>\\[nvemacs-note-new]."
+  (interactive)
+  (let ((all (nvemacs--styles)))
+    (unless (car all) (nvemacs--styles-none 'nvemacs-note-new-in-style))
+    (let* ((title (nvemacs--searchbar-title))
+           (style (nvemacs--styles-menu all title)))
+      (when style (nvemacs-note-new title style)))))
+
+(defun nvemacs-note-style-default-set (name)
+  "Make the style NAME the one new notes use.
+\\<nvemacs-mode-map>\\[nvemacs-note-open] and \\[nvemacs-note-new] make notes in it; \\[nvemacs-note-new-in-style] lists it first.
+The choice is kept in settings.eld; until it is made, new notes use the
+journal style."
+  (interactive
+   (let ((names (mapcar (lambda (s) (plist-get s :name)) (car (nvemacs--styles))))
+         (now (nvemacs--style-default-name)))
+     (list (completing-read (format-prompt "Style for new notes" (and (member now names) now))
+                            names nil t nil nil (and (member now names) now)))))
+  (unless (nvemacs--style-named name (car (nvemacs--styles)))
+    (nvemacs--command-error
+     'nvemacs-note-style-default-set
+     (format "requires a style in %s, and %s is not one"
+             (abbreviate-file-name (or (nvemacs--template-file "styles/") nvemacs-template-directory))
+             name)
+     "Re-run the command and choose from the list"))
+  (nvemacs--setting-put 'new-note-style name)
+  (message "nvEmacs: new notes use the %s style" name))
 
 ;;;; Pending edits: a temp file until a save or leaving the note
 ;;
@@ -6488,12 +6918,12 @@ written to a note until you choose.  The list opens in the notecontent,
 so it does not cover the notelist."
   (interactive)
   (let ((buf (get-buffer-create "*nvEmacs recover*"))
-        (pane (and (get-buffer nvemacs--buffer-name) (nvemacs--note-window))))
+        (notecontent (and (get-buffer nvemacs--buffer-name) (nvemacs--note-window))))
     (with-current-buffer buf
       (nvemacs-edits-mode)
       (nvemacs--recover-draw))
-    (if pane
-        (progn (set-window-buffer pane buf) (select-window pane))
+    (if notecontent
+        (progn (set-window-buffer notecontent buf) (select-window notecontent))
       (pop-to-buffer buf))))
 
 (defun nvemacs--recover-at-point (command)
@@ -6637,10 +7067,8 @@ Search no further than LIMIT, the end of the header."
         (point))))))
 
 (defun nvemacs--yaml-item (tag)
-  "Return TAG as a YAML scalar.
-It is quoted when its first character is YAML syntax (`#' would start
-a comment)."
-  (if (string-match-p "\\`[@#%`!&*|>'\"]" tag) (format "\"%s\"" tag) tag))
+  "Return TAG as a YAML scalar in a list (see `nvemacs--yaml-scalar')."
+  (nvemacs--yaml-scalar tag t))
 
 (defun nvemacs--md-set-tags (tags)
   "Set the front-matter tags of the Markdown text in this buffer to TAGS.
@@ -6801,6 +7229,8 @@ completion offers every tag.  Spaces and punctuation become `_'.  This
 is an edit of the note: it is written, and reaches the index, when the
 cursor leaves the note or its row."
   (interactive)
+  (nvemacs--check-writable 'nvemacs-tags-edit
+                           (or path (nvemacs--selected-note 'nvemacs-tags-edit)))
   (let* ((path (or path (nvemacs--selected-note 'nvemacs-tags-edit)))
          (current (mapcar #'car (cl-remove-if-not (lambda (tk) (eq (cdr tk) 'file))
                                                   (nvemacs--tags-now path))))
@@ -7052,7 +7482,7 @@ kept in settings.eld and survives a restart."
 (defun nvemacs--history-recall-step (delta command)
   "Show the search DELTA steps older in the history, for COMMAND.
 Stepping records nothing: the search shown is recorded when it ends."
-  (unless (and (derived-mode-p 'nvemacs-mode) (nvemacs--on-search-line-p))
+  (unless (and (derived-mode-p 'nvemacs-mode) (nvemacs--on-searchbar-p))
     (nvemacs--command-error command "works only on the searchbar"
                             "Move to the searchbar and then re-run the command"))
   (unless nvemacs--history-recall
@@ -7075,7 +7505,7 @@ Stepping records nothing: the search shown is recorded when it ends."
           (nvemacs--history-begin q)))
       (goto-char nvemacs--query-start)
       (end-of-line)
-      (nvemacs--clear-pane)
+      (nvemacs--clear-notecontent)
       (nvemacs--schedule-search)))))
 
 (defun nvemacs-searchbar-history-previous ()
@@ -7095,8 +7525,7 @@ After the newest, put back the text typed before stepping back."
 
 (defvar-keymap nvemacs--history-row-map
   :doc "Keys on a row of the history view."
-  "d" #'nvemacs--history-delete
-  "q" #'nvemacs--history-leave)
+  "d" #'nvemacs--history-delete)
 
 (defvar-keymap nvemacs-searchbar-history-mode-map
   :doc "Keys of the history view."
@@ -7181,10 +7610,10 @@ prefix such as dir: is matched as written, and so are parentheses and OR."
           (insert (nvemacs--history-row e)))))
     (setq header-line-format
           (if (nvemacs--history-on-p)
-              (format " nvEmacs history · %d/%d searches%s · q returns"
+              (format " nvEmacs history · %d/%d searches%s · C-c C-c returns"
                       (length entries) (nvemacs--history-size t)
                       (if (= shown (length entries)) "" (format " · %d shown" shown)))
-            " nvEmacs history · off: M-x nvemacs-searchbar-history turns it on · q returns"))))
+            " nvEmacs history · off: M-x nvemacs-searchbar-history turns it on · C-c C-c returns"))))
 
 (defun nvemacs--history-filtered (beg _end _len)
   "Draw the rows again when the filter line is edited at BEG."
@@ -7220,7 +7649,8 @@ prefix such as dir: is matched as written, and so are parentheses and OR."
 
 (defun nvemacs-searchbar-history-list ()
   "Show past searches in place of the notelist, newest first.
-Type to filter them, RET runs one, d deletes one, q returns."
+Type to filter them, RET runs one, d deletes one, and
+\\<nvemacs-searchbar-history-mode-map>\\[nvemacs--history-leave] returns."
   (interactive)
   (let ((buf (nvemacs--history-buffer)) (lw (nvemacs--list-window)))
     (if lw (progn (set-window-buffer lw buf) (select-window lw)) (pop-to-buffer-same-window buf))
@@ -7234,7 +7664,7 @@ Type to filter them, RET runs one, d deletes one, q returns."
   (interactive)
   (if (get-buffer nvemacs--buffer-name)
       (progn (set-window-buffer (selected-window) nvemacs--buffer-name)
-             (nvemacs--clear-pane)
+             (nvemacs--clear-notecontent)
              (nvemacs--focus-query))
     (quit-window)))
 
@@ -7412,9 +7842,17 @@ edits those notes."
   (if (and nvemacs-watched-directories
            (not (equal nvemacs-watched-directories nvemacs--folders-kept)))
       (setq nvemacs--folders-from-init t)
-    (setq nvemacs--folders-from-init nil
-          nvemacs-watched-directories (nvemacs--setting 'watched-folders)
-          nvemacs--folders-kept nvemacs-watched-directories)))
+    (let ((kept (nvemacs--setting 'watched-folders)))
+      (setq nvemacs--folders-from-init nil
+            nvemacs-watched-directories kept
+            nvemacs--folders-kept kept)
+      ;; Kept by a version before sorting, or with no folder for new notes:
+      ;; save both now, the folder from the order the user entered them in.
+      (when (and kept (not nvemacs--settings-read-only)
+                 (or (not (equal kept (nvemacs--folders-sorted kept)))
+                     (not (equal (nvemacs--setting 'new-note-folder)
+                                 (nvemacs--new-notes-due kept)))))
+        (nvemacs--folders-set kept)))))
 
 (defun nvemacs--folders-check-own (command)
   "Refuse COMMAND when the watched folders were set in the init file."
@@ -7426,9 +7864,16 @@ edits those notes."
      "Change the folders there, or delete that setting and restart Emacs so nvEmacs can keep them")))
 
 (defun nvemacs--folders-set (list)
-  "Make LIST the watched folders and keep it in settings.eld."
-  (setq nvemacs-watched-directories list nvemacs--folders-kept list)
-  (nvemacs--setting-put 'watched-folders list))
+  "Make LIST the watched folders and keep it in settings.eld, sorted.
+The folder for new notes is kept beside it (`nvemacs--new-notes-due'):
+the first folder of LIST nvEmacs may write in, unless one is kept and
+still watched."
+  (let ((sorted (nvemacs--folders-sorted list))
+        (due (nvemacs--new-notes-due list)))
+    (setq nvemacs-watched-directories sorted nvemacs--folders-kept sorted)
+    (nvemacs--setting-put 'watched-folders sorted)
+    (unless (equal due (nvemacs--setting 'new-note-folder))
+      (nvemacs--setting-put 'new-note-folder due))))
 
 (defun nvemacs--folders-applied ()
   "Bring the index, and a running nvEmacs, up to date with the folders."
@@ -7507,8 +7952,11 @@ in the file that could not be read."
 
 (defun nvemacs--folders-ask ()
   "Ask for the watched folders, as at a first start with none.
-\\[keyboard-quit] stops asking; nvEmacs then starts with none, and its
-home page says how to add them."
+The folders entered hold the user's notes, existing and new; the first
+is where new notes go.  nvEmacs's own docs folder is watched after them,
+read-only, so the manual can be searched; it stays until removed.
+\\[keyboard-quit] stops asking; nvEmacs then starts with only the docs,
+and its home page says how to add a notes folder."
   (condition-case nil
       (let ((more t))
         (while more
@@ -7516,7 +7964,10 @@ home page says how to add them."
               (nvemacs--folder-add-1 (read-directory-name "Folder of your notes: " nil nil nil) 'nvemacs)
             (user-error (message "%s" (error-message-string err)) (sit-for 2)))
           (setq more (y-or-n-p "Add another folder? "))))
-    (quit nil)))
+    (quit nil))
+  (let ((docs (nvemacs--docs-folder)))
+    (when (and docs (not (member docs nvemacs-watched-directories)))
+      (nvemacs--folders-set (append nvemacs-watched-directories (list docs))))))
 
 (defun nvemacs-index-folder-add (dir)
   "Watch folder DIR and its subfolders, and index its notes.
@@ -7545,9 +7996,42 @@ Their Added dates are kept, so watching the folder again restores them."
     (nvemacs--command-error 'nvemacs-index-folder-remove
                             (format "requires a watched folder, and %s is not one" dir)
                             "Re-run the command and choose from the list"))
-  (nvemacs--folders-set (remove dir nvemacs-watched-directories))
-  (nvemacs--folders-applied)
-  (message "nvEmacs: no longer watching %s; its files are untouched" dir))
+  (let ((was (nvemacs--setting 'new-note-folder)))
+    (nvemacs--folders-set (remove dir nvemacs-watched-directories))
+    (nvemacs--folders-applied)
+    (message "nvEmacs: no longer watching %s; its files are untouched%s" dir
+             (let ((now (nvemacs--setting 'new-note-folder)))
+               (cond ((or (equal now was) nvemacs-new-note-directory) "")
+                     (now (format ".  New notes now go in %s" now))
+                     (t ".  Add a folder for new notes with M-x nvemacs-index-folder-add"))))))
+
+(defun nvemacs-index-folder-new-notes (dir)
+  "Make DIR, a watched folder, the one new notes go in.
+The choice is kept in settings.eld; until it is made, new notes go in
+the first folder entered at the first start.  nvEmacs's docs folder
+cannot be chosen: an upgrade replaces it.  A `nvemacs-new-note-directory'
+set in the init file wins, and this command says to change it there."
+  (interactive
+   (progn (nvemacs--folders-load)
+          (let ((now (nvemacs--new-notes-where)))
+            (list (completing-read (format-prompt "Folder for new notes" now)
+                                   (nvemacs--writable-folders) nil t nil nil now)))))
+  (nvemacs--folders-load)
+  (when nvemacs-new-note-directory
+    (nvemacs--command-error
+     'nvemacs-index-folder-new-notes
+     "requires the folder for new notes to be nvEmacs's, and nvemacs-new-note-directory is set in your init file"
+     "Change it there, or delete that setting and restart Emacs"))
+  (let ((dir (file-name-as-directory (abbreviate-file-name (expand-file-name dir)))))
+    (unless (member dir (nvemacs--writable-folders))
+      (nvemacs--command-error
+       'nvemacs-index-folder-new-notes
+       (if (nvemacs--docs-path-p dir)
+           (format "requires a watched folder outside nvEmacs's docs folder, and %s is the docs" dir)
+         (format "requires a watched folder, and %s is not one" dir))
+       "Re-run the command and choose from the list"))
+    (nvemacs--setting-put 'new-note-folder dir)
+    (message "nvEmacs: new notes go in %s" dir)))
 
 ;;;; Keys
 
@@ -7638,7 +8122,9 @@ Each row is (LABEL . VALUE), as `nvemacs--report-render' shows them."
       ("Generation" . ,(or (nvemacs--report-query "SELECT value FROM info WHERE key = 'generation'") "?"))
       ("Notes" . ,(or (nvemacs--report-query "SELECT count(*) FROM meta") "index not open"))
       ("  with Hangul/Hanja (other tables)" . ,(or (nvemacs--report-query "SELECT count(*) FROM meta WHERE other") "?"))
-      ("Watched directories" . ,(or nvemacs-watched-directories '("none")))
+      ("Watched directories" . ,(or (nvemacs--folders-sorted nvemacs-watched-directories) '("none")))
+      ("New notes folder" . ,(or (nvemacs--new-notes-where) "none"))
+      ("New note style" . ,(nvemacs--style-default-name))
       ("Note extensions" . ,(mapconcat #'identity nvemacs-import-extensions " "))
       ("Not indexed (M-x nvemacs-index-skipped)" . ,(length nvemacs--skipped))
       ("Tag files without a note"
@@ -7785,8 +8271,10 @@ the rows listed and the note buffers opened."
                               "Move to its row and then re-run the command")))
 
 (defun nvemacs--note-target (command)
-  "Return the path of the note COMMAND acts on, which must be on disk."
+  "Return the path of the note COMMAND acts on, which must be on disk.
+A note in the docs folder is refused: COMMAND would change it."
   (let ((path (nvemacs--selected-note command)))
+    (nvemacs--check-writable command path)
     (unless (file-exists-p path)
       (nvemacs--command-error
        command
@@ -7945,7 +8433,8 @@ and open buffer follow it, and edits waiting for it are written first."
 (defun nvemacs--move-folders (path)
   "Return the watched folders note PATH could move to, for reading."
   (sort (cl-loop for d in nvemacs--listed-dirs
-                 unless (or (equal d (file-name-directory path)) (not (file-directory-p d)))
+                 unless (or (equal d (file-name-directory path)) (not (file-directory-p d))
+                            (nvemacs--docs-path-p d))
                  collect (abbreviate-file-name d))
         #'string<))
 
@@ -8132,10 +8621,7 @@ They are copied before any user change.")
 
 (defun nvemacs--homepage-template-file ()
   "Return the home page template: the user's if any, else the shipped one."
-  (cl-find-if #'file-readable-p
-              (list (expand-file-name nvemacs-homepage-template nvemacs-template-directory)
-                    (expand-file-name nvemacs-homepage-template
-                                      (expand-file-name "templates/" nvemacs--directory)))))
+  (nvemacs--template-file nvemacs-homepage-template))
 
 (defun nvemacs--homepage-history-file ()
   "Return the file of the recent sessions' timings."
@@ -8297,6 +8783,23 @@ hides them.  Org has no escape for a slash."
         ((string-search "=" text) (concat "~" text "~"))
         (t (concat "=" text "="))))
 
+(defun nvemacs--homepage-folders (md)
+  "The home page's list of watched folders, in Markdown if MD.
+Sorted as nvEmacs keeps them, also when the init file set them, with the
+folder for new notes and the read-only docs folder marked."
+  (let ((new (nvemacs--new-notes-where)))
+    (concat
+     (mapconcat (lambda (d)
+                  (concat "- " (nvemacs--homepage-code d md)
+                          (cond ((nvemacs--docs-path-p d) " (nvEmacs's docs, read-only)")
+                                ((equal d new)
+                                 (format " (new notes go here, %s style)"
+                                         (nvemacs--style-default-name))))))
+                (nvemacs--folders-sorted nvemacs-watched-directories) "\n")
+     (when (and new (not (member new nvemacs-watched-directories)))
+       (format "\n- New notes go in %s (nvemacs-new-note-directory, in your init file)"
+               (nvemacs--homepage-code new md))))))
+
 (defun nvemacs--homepage-values (md)
   "Return the alist (PLACEHOLDER . TEXT) of the home page, in Markdown if MD."
   (let* ((db (nvemacs--db))
@@ -8317,8 +8820,7 @@ hides them.  Org has no escape for a slash."
                (format "- %s: %s (%s)" ext (nvemacs--group-digits (car r))
                        (funcall size (cadr r)))))
            nvemacs-import-extensions "\n"))
-      ("folders" . ,(mapconcat (lambda (d) (concat "- " (nvemacs--homepage-code d md)))
-                               nvemacs-watched-directories "\n"))
+      ("folders" . ,(nvemacs--homepage-folders md))
       ("index-file" . ,(nvemacs--homepage-code index md))
       ("index-size" . ,(funcall size (file-attribute-size (file-attributes index))))
       ("last-rebuild"
@@ -8337,14 +8839,6 @@ hides them.  Org has no escape for a slash."
       ("recent" . ,(nvemacs--homepage-recent md))
       ("commands" . ,(nvemacs--homepage-commands md)))))
 
-(defun nvemacs--homepage-expand (template values)
-  "Fill the {placeholders} of TEMPLATE from the alist VALUES.
-The values go in as written, and an unknown placeholder is left alone."
-  (replace-regexp-in-string
-   "{\\([a-z-]+\\)}"
-   (lambda (m) (let ((v (assoc (substring m 1 -1) values))) (if v (cdr v) m)))
-   template t t))
-
 (defun nvemacs--homepage-write ()
   "Write the home page file from its template; return the file, or nil.
 The version writing it is remembered, so a later version can tell the
@@ -8352,7 +8846,7 @@ saved page is not its own."
   (let ((tpl (nvemacs--homepage-template-file)) (file (nvemacs--homepage-file)))
     (when tpl
       (nvemacs--malformed-save)         ; the page links to it
-      (let ((text (nvemacs--homepage-expand
+      (let ((text (nvemacs--fill
                    (with-temp-buffer
                      (let ((coding-system-for-read 'utf-8)) (insert-file-contents tpl))
                      (buffer-string))
@@ -8416,7 +8910,7 @@ A crash skips the exit write, so none of this can be stored in it."
              (list (concat (funcall plural orphans "tag file has no note" "tag files have no note")
                            ": M-x nvemacs-report-index"))))))
     (concat
-     (when (or (null nvemacs-watched-directories) (zerop (nvemacs--note-count)))
+     (when (or (null (nvemacs--writable-folders)) (zerop (nvemacs--note-count)))
        (concat h "Getting started\n\n"
                "- Choose your notes folders: M-x nvemacs-index-folder-add\n\n"))
      (when attention

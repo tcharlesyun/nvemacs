@@ -4,6 +4,7 @@
 #+Created:  2026-11-27-09:28:15
 #+Date:     [2026-11-27 Fri 09:28]
 #+STARTUP:  hidestars
+#+STARTUP:  showall
 #+STARTUP:  oddeven
 #+OPTIONS:  padline:no
 
@@ -14,6 +15,8 @@
 :END:
 
 Set these in your init file before M-x nvemacs, for example
+
+See also: [[file:COMMANDS.org][COMMANDS.org]] and [[file:USAGE.org][USAGE.org]]. 
 
 #+begin_example
     (setq nvemacs-watched-directories '("~/notes/" "~/journal/")
@@ -219,39 +222,22 @@ arrangement fits the frame.
 
 - =nvemacs-new-note-directory= :: default nil
 
-  Where new notes go; nil = the first watched folder.  Must be inside a
-  watched folder.
-
-- =nvemacs-new-note-naming-styles= :: default:
-
-  #+begin_example
-  ((diary :filename "{time:%Y-%m-%d-%Hh%Mm}-{title}" :template "note.org")
-   (topic :filename "{title}" :template "note.org"))
-  #+end_example
-
-  Named styles: :filename pattern, optional :directory (relative to the
-  new-note directory) and :template file.  The template gives the note
-  its text and extension; a style without :template starts a blank
-  note.  Placeholders {title}, {time:FORMAT}; templates may also use
-  {path} and {author} (user-full-name).  With no title the filename is
-  the bare time stamp.  See [[file:GUIDE.org][GUIDE.org]], "New notes and templates".
-
-- =nvemacs-new-note-naming-style-default= :: default diary
-
-  The style RET and C-c C-n use.
+  Where new notes go.  nil = the folder chosen with M-x
+  nvemacs-index-folder-new-notes, else the first watched folder you
+  entered; never nvEmacs's docs folder.  Must be inside a watched
+  folder.  Set here, it wins, and that command says to change it here.
 
 - =nvemacs-template-directory= :: default the templates/ folder shipped with nvEmacs
 
-  Folder of the template files the styles name.  The shipped folder has
-  note.org (the default), note.md (the same fields as front matter) and
-  note.txt ("type here", a known-good template for testing).  For your
-  own, use a folder outside the watched folders, or a hidden subfolder,
-  so templates are not indexed.  A template that cannot be found starts
-  a blank note, with a message naming it.
+  Folder of your templates: the home page template, and styles/, whose
+  files are the styles of new notes.  A home page template not found
+  here is taken from the shipped ones; a styles/ folder here replaces
+  the shipped styles (journal.org, topic.org, markdown.md, blank.txt).  Use a folder
+  outside the watched folders, or a hidden subfolder, so templates are
+  not indexed.  See [[file:GUIDE.org][GUIDE.org]], "New notes and templates".
 
-- =nvemacs-new-note-extension= :: default "org"
-
-  Extension of blank new notes (styles without :template).
+  The default style is not a setting here: choose it with M-x
+  nvemacs-note-style-default-set, which keeps it in settings.eld.
 
 ** Search history
 :PROPERTIES:

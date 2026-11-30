@@ -4,19 +4,33 @@
 #+Created:  2026-11-27-09:28:15
 #+Date:     [2026-11-27 Fri 09:28]
 #+STARTUP:  hidestars
+#+STARTUP:  showall
 #+STARTUP:  oddeven
 #+OPTIONS:  padline:no
 
 
 * nvEmacs — Usage
 
-How to search.  Case and accents are ignored everywhere.  See
-[[file:COMMANDS.org][COMMANDS.org]] for keys and [[file:SETTINGS.org][SETTINGS.org]] for settings.
+The core functionality of nvEmacs is the ability to quickly type
+search terms and see matching results.  To search, simply start typing
+in the Searchbar (the top line).  As you type, documents that contain
+the search terms will appear in the Notelist area immediately below
+the Searchbar.  Selecting a note in the Notelist (navigate with the
+keyboard or select with the mouse) opens the note in the Notecontent
+area.
+
+See also: [[file:COMMANDS.org][COMMANDS.org]] and [[file:SETTINGS.org][SETTINGS.org]].
 
 ** Simple search
 :PROPERTIES:
 :CUSTOM_ID: simple-search
 :END:
+
+*** Words and phrases
+
+A space is interpreted as AND--a note must contain every word.  Plain
+words search a note's title and body.  They do not search its header,
+keys or comments.  Case and accents are ignored everywhere.
 
 #+begin_example
   whale             notes containing "whale", also inside longer words
@@ -24,9 +38,19 @@ How to search.  Case and accents are ignored everywhere.  See
   "blue whale"      that exact phrase, even when a line break splits it
 #+end_example
 
-A space means AND: a note must contain every word.  Plain words search a
-note's title and body.  They do not search its header, keys or comments.
-To leave words out, or to find one word or another, see Boolean search.
+*** Partial words
+
+nvEmacs has progressive matching.  It will match the beginning of
+partially typed words.
+
+#+begin_example
+  cap               matches cap, caps, captain, etc.
+  cap aha           would match CAPtain AHAb (and other strings)
+  "blue whal"       would match "BLUE WHAL"e
+#+end_example
+
+To leave words out, or to find one word or another, see Boolean search
+below.
 
 ** Boolean search
 :PROPERTIES:
@@ -35,12 +59,17 @@ To leave words out, or to find one word or another, see Boolean search.
 
 Boolean search combines words with AND, NOT and OR.
 
+*** AND
+
 AND is the space between words, as in simple search.  There is no AND
 keyword: a typed AND is searched as the word "and".
 
 #+begin_example
   whale ishmael     notes with both "whale" and "ishmael"
+  whale and ishmael notes with all three: whale, and, ishmael
 #+end_example
+
+*** NOT
 
 NOT is a minus sign in front of a word, a quoted phrase, a search prefix or
 a group.  It leaves those notes out.
@@ -56,6 +85,8 @@ a group.  It leaves those notes out.
 A word follows the same rule as plain search: -whale looks at the title and
 body, not the header, keys or comments.
 
+*** Text that starts with a hyphen
+
 The minus means NOT only at the start of a word, and only before a letter,
 digit, quote or opening parenthesis.  To search for text that starts with a
 hyphen, put it in quotes.  There is no backslash escape.
@@ -70,7 +101,14 @@ hyphen, put it in quotes.  There is no backslash escape.
   -                 ignored while you are still typing
 #+end_example
 
-OR is a capital OR between the words of a group in parentheses.
+A lone minus is skipped while you type, so the Notelist shows what the rest
+of the search finds.  Return then opens nothing, and the echo area says
+what is missing.
+
+*** OR
+
+OR is a capital OR between the words of a group in parentheses.  OR
+searches *must* be placed in parentheses.
 
 #+begin_example
   (whale OR shark)          notes with "whale", "shark" or both
@@ -82,6 +120,8 @@ OR is a capital OR between the words of a group in parentheses.
 
 A lowercase or, and an OR outside parentheses, is searched as the word
 "or": this or that, this OR that, (this or that).
+
+*** Explicit groups
 
 Groups must be explicit.  A group is either all OR or all spaces, never
 both, so nothing depends on which one binds tighter:
@@ -100,8 +140,10 @@ A minus before a group of words joined by spaces is not allowed either:
   (-whale OR -shark)        leave out only the notes with both
 #+end_example
 
-Such a search does not run.  The Notelist stays as it was, and the echo area
-says why.
+*** Searches that cannot run, and warnings
+
+If a search can not run, the Notelist stays as it was, and the echo area
+contains a message explaining why.
 
 Two kinds of search run, with a warning in the echo area:
 
@@ -110,6 +152,8 @@ Two kinds of search run, with a warning in the echo area:
                             here, every note without "shark"
   (whale AND shark)         AND is searched as the word "and"
 #+end_example
+
+*** Parentheses as plain text
 
 Parentheses group only at the edge of a word, so f(x) and :) are plain
 text.  A group left open runs to the end, so the Notelist narrows while you
@@ -120,6 +164,8 @@ and OR plain text:
   "(1)"                     the text (1)
   "(this OR that)"          that text, parentheses included
 #+end_example
+
+*** Return and new notes
 
 With parentheses in the search, Return does not create a note when nothing
 matches: C-c C-n does, titled with the search.  Return opens nothing while
@@ -133,17 +179,38 @@ this file in the Notecontent, at this section after one of them.
 :CUSTOM_ID: search-prefixes
 :END:
 
+nvEmacs supports some specific keywords to search file metadata.
+
 #+begin_example
-  tag:     a tag, by the start of its name
-  key:     a key's name, by its start
-  meta:    the value of any key, or a comment in the header
-  dir:     a folder, and every folder inside it
-  created: the note's Created date
-  added:   the date nvEmacs first saw the file
+  tag:      a file tag, by the start of its name
+  key:      a key's name, by its start
+  meta:     the value of any key, or a comment in the header
+  dir:      a folder, and every folder inside it
+  created:  the note's Created date
+  date:     the same as created:
+  added:    the date nvEmacs first saw the file
   modified: the date the file last changed
 #+end_example
 
+Keys and values, Folders and Dates below describe each one.
+
+*** Leaving notes out
+
 A minus before any prefix leaves those notes out, as -tag:old does.
+
+*** A prefix still being typed
+
+A prefix with nothing after it yet, such as tag:, is skipped while you
+type, so the Notelist shows what the rest of the search finds: every note,
+when tag: is all there is.  Return then opens nothing, and the echo area
+says what the prefix needs.
+
+#+begin_example
+  tag:              skipped: Return says "tag: needs a value, as in tag:work"
+  whale -dir:       notes with "whale"; Return says what dir: needs
+#+end_example
+
+*** Prefixes as plain text
 
 Any other word with a colon, such as http:, is plain text.  To search for
 text that looks like a prefix, put it in quotes:
@@ -151,12 +218,15 @@ text that looks like a prefix, put it in quotes:
 #+begin_example
   key:string        notes with a key whose name starts with "string"
   "key:string"      notes containing the text key:string
+  "tag:"            notes containing the text tag:
 #+end_example
 
 ** Keys and values
 :PROPERTIES:
 :CUSTOM_ID: keys-and-values
 :END:
+
+*** key: and meta:
 
 A key is a named field: #+Notes: in Org, or notes: in Markdown front matter.
 Every key is captured, including ones you invent.  M-x nvemacs-keys-list
@@ -171,6 +241,8 @@ shows them all.
   -meta:whale       leave out notes with "whale" in a key's value
 #+end_example
 
+*** Combining the two
+
 Be careful when combining the two:
 
 #+begin_example
@@ -181,17 +253,25 @@ This finds notes that have a Notes key AND have "whale" in some value.  The
 whale may be in a different key, such as Author.  A search cannot be limited
 to the value of one key.
 
+*** Nested front matter
+
 Nested front matter is stored with dots, so author: followed by an indented
 name: is the key author.name.  key:author finds it, and each item of a list
 is its own value.
 
-Org keys count anywhere in a note, except inside source, example and export
-blocks.  meta: finds their values wherever they are.
+*** Where keys are found
+
+key: finds org keys anywhere in a note, *except* inside source, example
+and export blocks.
+
+meta: finds their values wherever they are.
 
 ** Folders
 :PROPERTIES:
 :CUSTOM_ID: folders
 :END:
+
+*** dir:
 
 dir: lists the notes in a folder, including its subfolders.  Words narrow
 the Notelist.  The folders are your watched folders and every folder inside
@@ -206,6 +286,8 @@ them.  Case is ignored.
   -dir:archive      every note except those in such folders
 #+end_example
 
+*** Partial and whole names
+
 Without a trailing slash, the last part is the start of a name, and it
 matches only a watched folder or a folder inside one.  With a trailing
 slash, every part is a whole name, and the names may be anywhere in the
@@ -217,13 +299,17 @@ For example, with these watched folders:
   this/is/path/to/directory1
   path/to/directory2
   a/b/third
+#+end_example
 
+#+begin_example
   dir:direc         directory1 and directory2
   dir:th            third, but not "this", which is above directory1
   dir:b/thi         third
   dir:path/to/      directory1 and directory2
   dir:is/           directory1
 #+end_example
+
+*** One exact place
 
 To mean exactly one place, start with / or ~, and the path is matched from
 the start:
@@ -238,8 +324,10 @@ the start:
 :CUSTOM_ID: dates
 :END:
 
-created:, added: and modified: take the same forms.  Both ends of a range
-are included, and a partial date means its whole span.
+*** Dates and ranges
+
+created:, date:, added: and modified: take the same forms.  Both ends of a
+range are included, and a partial date means its whole span.
 
 #+begin_example
   created:2026                 all of 2026
@@ -257,9 +345,12 @@ are included, and a partial date means its whole span.
   -created:2026-11             leave out notes created in November 2026
 #+end_example
 
+*** Units, and dates that cannot be read
+
 A number with no unit takes the date's precision: days for a full date,
 months for 2026-11 and years for 2026.  A date that cannot be read, such as
-created:2026-13, finds nothing, and the status line says why.
+created:2026-13 or date:2026-13, finds nothing, and the status line says
+why.
 
 ** Created and Date
 :PROPERTIES:
@@ -319,6 +410,8 @@ nvemacs-searchbar-history turns it on or off, remembers the choice and says
 which state it is in.  Turning it off asks first, then deletes the history
 file.
 
+*** The previous search
+
 #+begin_example
   M-p          on the Searchbar: the previous search
   M-n          on the Searchbar: the next one, then what you had typed
@@ -329,15 +422,18 @@ M-p and M-n work only on the Searchbar.  On a result row, and in
 your notes, they keep their usual meaning.
 #+end_quote
 
+*** The history list
+
 M-x nvemacs-searchbar-history-list shows past searches in place of the
 Notelist, newest first, with a colored bar down the left so it is not
 mistaken for your notes.  Type to filter them, with words, "quotes" and
--word as in search.  On a row, RET runs that search, d deletes it from the
-history, and q returns.  C-c C-c also returns.  Each row shows the time,
-how many times it was run (x3), how it ended, and how many rows it showed.
-A + after that number means more matches were still being found.
+-word as in search.  On a row, RET runs that search and d deletes it from
+the history.  C-c C-c returns to the Notelist from any line.  Each row
+shows the time, how many times it was run (x3), how it ended, and how many
+rows it showed.  A + after that number means more matches were still being
+found.
 
-What counts as one search:
+*** What counts as one search
 
 - Typing adds to the search in progress, however long you pause.
 - Deleting within a second of your last keystroke fixes a typo.
@@ -351,6 +447,8 @@ Running a search again moves it to the top and counts it, rather than adding
 a copy.  Searches differing only in case or spaces count as the same one.
 The history keeps the newest 100 distinct searches
 (nvemacs-searchbar-history-size).
+
+*** The history file
 
 The file is history.jsonl in nvemacs-data-directory, readable only by you,
 one search per line in JSON after a first line that describes it.  Two

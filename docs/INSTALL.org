@@ -87,9 +87,21 @@ In the above example, the require line must come after add-to-list line.
 ** Watched folders
 
 The first time you run M-x nvemacs, it asks which folders hold your
-notes and keeps them in settings.eld, in its data folder.  M-x
-nvemacs-index-folder-add and nvemacs-index-folder-remove change them
-later.  You may instead set nvemacs-watched-directories in your init
+notes and keeps them in settings.eld, in its data folder.  A notes
+folder holds your existing notes and is where new ones go: the first
+folder you enter is where new notes are written, until you choose
+another with M-x nvemacs-index-folder-new-notes.  nvEmacs keeps the
+folders in alphabetical order, its docs folder last, and the home page
+marks the one new notes go in.
+
+nvEmacs also watches its own docs/ folder, so the manual can be searched
+from the first start.  It is read-only: nvEmacs opens its notes
+read-only and never writes, moves or renames a note there, because an
+upgrade replaces the folder.  It stays watched until you remove it with
+M-x nvemacs-index-folder-remove.
+
+M-x nvemacs-index-folder-add and nvemacs-index-folder-remove change the
+folders later.  You may instead set nvemacs-watched-directories in your init
 file, as in the commented lines above.  That list is then used, and
 the two commands do not work: they say to change the list in your init
 file.  To let nvEmacs keep the folders again, delete the setting and

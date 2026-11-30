@@ -4,6 +4,7 @@
 #+Created:  2026-11-27-09:28:15
 #+Date:     [2026-11-27 Fri 09:28]
 #+STARTUP:  hidestars
+#+STARTUP:  hidedrawers
 #+STARTUP:  oddeven
 #+OPTIONS:  padline:no
 
@@ -17,6 +18,9 @@ Command names are nvemacs-OBJECT-VERB, so M-x nvemacs-tags- TAB lists
 every tag command.  The objects are Notational Velocity's three areas —
 Searchbar, Notelist, Notecontent — plus note (a note file), layout,
 index, tags, keys, report, edits and homepage.
+
+See also: [[file:USAGE.org][USAGE.org]] and [[file:SETTINGS.org][SETTINGS.org]].
+
 
 ** Keys in =*nvEmacs*=
 :PROPERTIES:
@@ -51,6 +55,7 @@ index, tags, keys, report, edits and homepage.
   M-p / M-n    On the Searchbar only: the previous or next search from
                the history.  (nvemacs-searchbar-history-previous, -next)
   C-c C-n      New note titled with the search.  (nvemacs-note-new)
+  C-c C-m      New note in a style you pick.  (nvemacs-note-new-in-style)
   C-c C-r      Rename the selected note.  (nvemacs-note-rename)
   C-c C-w      Move it to another watched folder.  (nvemacs-note-move)
   C-c C-x C-a  Move it to a folder nvEmacs does not watch.
@@ -150,11 +155,18 @@ Notes
   nvemacs-note-open               Open the selected note (RET).
   nvemacs-note-open-full-frame    Open it in the whole frame (M-RET).
   nvemacs-note-new                Create a note titled TITLE in the default
-                                  naming style and open it (C-c C-n).  An
+                                  style and open it (C-c C-n).  An
                                   existing note of that name is opened
                                   instead; nothing is written until you
                                   save or leave it with something typed.
                                   Closed as it started, it is not kept.
+  nvemacs-note-new-in-style       A menu of the styles, the default first,
+                                  each with its key and the file it would
+                                  make; a key creates the note, titled with
+                                  the search (C-c C-m).  Style files with a
+                                  problem are listed, with why.
+  nvemacs-note-style-default-set  Choose the style RET and C-c C-n use
+                                  (first: journal).  Kept in settings.eld.
   nvemacs-note-rename             Rename the selected note's file (C-c C-r).
                                   The text and date stay.  A new extension
                                   must be a supported one, and is confirmed.
@@ -175,7 +187,8 @@ Searchbar and Notelist
                                   then deletes the history file.
   nvemacs-searchbar-history-list  Show past searches in place of the
                                   Notelist.  Type to filter; on a row, RET
-                                  runs it, d deletes it, q returns.
+                                  runs it and d deletes it.  C-c C-c
+                                  returns, from any line.
   nvemacs-searchbar-history-previous   The previous search (M-p).
   nvemacs-searchbar-history-next       The next search (M-n).
   nvemacs-notelist-next           Next row (TAB).
@@ -252,6 +265,11 @@ Index
                                   one (20,000 files or more) asks first.
   nvemacs-index-folder-remove     Stop watching a folder.  Its notes leave
                                   the index; the files are not touched.
+                                  If new notes went there, they now go in
+                                  the first folder left.
+  nvemacs-index-folder-new-notes  Choose the watched folder new notes go
+                                  in (first: the first folder entered).
+                                  Not the docs folder, which is read-only.
   nvemacs-index-comments          Turn comment search on or off.  It asks,
                                   rebuilds the index, remembers the choice
                                   and says which state it is now in.
@@ -312,7 +330,8 @@ Modes
   key:notes         notes with a key whose name starts with "notes"
   meta:whale        notes with "whale" in a key's value or a header comment
   dir:work          notes in a folder starting with "work", and its subfolders
-  created:2026-11   notes created in November 2026 (also added:, modified:)
+  created:2026-11   notes created in November 2026 (also date:, added:,
+                    modified:)
   "key:string"      the literal text, not a prefix
 #+end_example
 

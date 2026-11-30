@@ -9,4 +9,4 @@
 
 * LLM Acknowledgement
 
-This project was created with an LLM/Claude Code.
+This project was created with the assistance of an LLM/Claude Code.
