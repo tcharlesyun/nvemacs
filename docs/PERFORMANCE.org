@@ -1,0 +1,203 @@
+#+emacs:    <!-- ; -*-Org-*- -->
+#+Title:    nvEmacs Performance
+#+Author:   T. Charles Yun
+#+Created:  2026-11-30-09:29:32
+#+Date:     [2026-11-30 Mon 09:29]
+#+STARTUP:  hidestars
+#+STARTUP:  showall
+#+STARTUP:  oddeven
+#+OPTIONS:  padline:no
+
+
+* nvEmacs — Performance
+
+This page shows how nvEmacs handles larger collections of notes.  The most
+important results are for *400,000 notes*.  Few people will ever collect
+that many, so if you are worried about performance, treat this as an upper
+bound on size.  It is not a promise of speed: your notes and your computer
+are different.
+
+The first part has the results of tests on generated notes.  The second
+explains how to measure your own installation.
+
+
+** Synthetic performance
+
+*** What was tested
+
+The tests used three sets of generated notes: 4,000, 40,000 and 400,000.
+Half of the notes in each set are Org files and half are plain text.  They
+are made of whole sentences from /Moby-Dick/ (Project Gutenberg) and from
+349 short extracts from Korean Wikipedia.  The English and Korean searches
+use the same sets.  In the largest, 17,048 notes (4.3%) have Korean or
+Hanja.
+
+Generated notes are not like real ones.  The same sentences are used many
+times, so a common word is in far more notes than usual: =whal= matches 58%
+of the largest set.  Your index may take more or less time to build, and
+more or less space, than the text size here suggests.
+
+| Tested on | 2026-11-30                                    |
+| nvEmacs   | v0.0.10, byte-compiled, not natively compiled |
+| Emacs     | 31.1, in batch mode (with no window)          |
+| SQLite    | 3.54.1                                        |
+| macOS     | 27.2.1                                        |
+| Computer  | Mac mini, Apple M2, 24 GB of memory           |
+| Disk      | external USB solid-state drive                |
+
+The results were checked as well as timed.  All matches were compared with
+a separate scan of every note.  The first 50, and their order, were
+compared with a separate search of the index.  Every check passed.
+
+*** What was timed
+
+In its default order, nvEmacs can show the first screen of results before
+it has found every match.  How many results fit on a screen depends on
+your window and font, so these tests use the *first 50 matches* to
+represent it.  *All matches* is the time to find every matching note.  If
+there are fewer than 50, nvEmacs has to finish the search to find them
+all.  The two times come from different ways of searching, so the first-50
+time can be longer than the all-matches time.  If you sort the list any
+other way, nvEmacs finds and sorts every match before showing the first
+screen.  Each time is the median of five runs.  These are repeated
+searches, so the first searches after you start your computer or Emacs may
+be slower.  The times don't include the short pause after you stop typing
+(0.1 seconds by default) or the time to draw the results.
+
+Each index build started with an empty data folder.
+
+*** At a glance
+
+Each search time is a range, from the fastest to the slowest of the
+searches listed in the next two sections.  Sizes are in decimal units: 1 GB
+is 1,000,000,000 bytes.
+
+|                                           | 4,000 notes | 40,000 notes | 400,000 notes |
+|-------------------------------------------+-------------+--------------+---------------|
+| Text                                      | 10 MB       | 100 MB       | 999 MB        |
+| Build the index                           | 4.8 s       | 61 s         | 21 min 54 s   |
+| Index size                                | 29 MB       | 256 MB       | 2.4 GB        |
+| English: first 50 matches                 | 0.1–3.1 ms  | 0.2–27 ms    | 0.2–261 ms    |
+| English: all matches                      | 0.2–7.5 ms  | 1.7–77 ms    | 8.9–768 ms    |
+| Korean, Hanja and mixed: first 50 matches | 0.2–1.3 ms  | 0.1–3.6 ms   | 0.2–4.6 ms    |
+| Korean, Hanja and mixed: all matches      | <0.1–1.1 ms | <0.1–11 ms   | 0.7–112 ms    |
+
+*** 400,000 notes: English searches
+
+| Kind of search                | Search                 | Matching notes | First 50 matches | All matches |
+|-------------------------------+------------------------+----------------+------------------+-------------|
+| Very common word              | =the=                  | 362,539        | 0.2 ms           | 465 ms      |
+| Part of a word                | =whal=                 | 231,860        | 0.2 ms           | 461 ms      |
+| Two words                     | =white whale=          | 103,711        | 0.4 ms           | 546 ms      |
+| Two letters                   | =ah=                   | 176,796        | 0.5 ms           | 717 ms      |
+| Three words or parts of words | =ch sea ship=          | 126,193        | 1.4 ms           | 768 ms      |
+| Less common word              | =ishmael=              | 13,251         | 0.3 ms           | 98 ms       |
+| Rare word                     | =equanimity=           | 735            | 3.5 ms           | 34 ms       |
+| Two rare words                | =equanimity pamphlets= | 5              | 31 ms            | 8.9 ms      |
+| No match                      | =éclair=               | 0              | 261 ms           | 251 ms      |
+
+For a common word, the first 50 matches are almost instant: 0.2 ms for
+=the=, which is in 362,539 notes.  The three searches with the fewest
+matches take the longest, because nvEmacs has to look through more notes
+for them.  With no match at all, it has to finish the search: 261 ms for
+=éclair=.
+
+*** 400,000 notes: Korean and Hanja searches
+
+*Do not compare these times with the English ones.*  nvEmacs keeps a
+second set of index tables for notes with Korean, Chinese characters
+(which include Hanja) or Japanese kana.  A search that includes
+any of these looks only there: in this set, at 17,048 notes instead of
+400,000.  In a collection that is mostly Korean, these searches would have
+many more notes to look through, and would probably take longer.
+
+| Kind of search     | Search         | Matching notes | First 50 matches | All matches |
+|--------------------+----------------+----------------+------------------+-------------|
+| One character      | =물=           | 7,562          | 0.5 ms           | 59 ms       |
+| Two characters     | =서울=         | 1,764          | 4.6 ms           | 112 ms      |
+| Four characters    | =대한민국=     | 7,259          | 0.2 ms           | 39 ms       |
+| Rare Korean word   | =갈릴레이는=   | 40             | 0.9 ms           | 0.7 ms      |
+| Hanja              | =學=           | 1,729          | 3.0 ms           | 110 ms      |
+| Korean and English | =대한민국 the= | 3,547          | 1.4 ms           | 29 ms       |
+
+*** What was not tested
+
+The tests did not measure starting nvEmacs, checking for changed files,
+memory use, or how nvEmacs feels as you type.
+
+
+** Measuring your installation
+
+The test notes and scripts are not included with nvEmacs, but nvEmacs
+reports some of its own times and sizes.  To compare them with the tables
+above, use the column closest to your number of notes.  Expect differences,
+even with the same number of notes.
+
+*** The size of your collection
+
+The home page (=M-x nvemacs-homepage-show=) shows:
+- *Notes indexed*: the number of notes, then their total size, which is
+  "Text" in the table.
+- *Database*: the index file, then its size, which is "Index size" in the
+  table.
+
+The home page uses binary units, so its numbers look smaller.  For example,
+the 2.4 GB index in the table would be 2.2 GiB on the home page.  They are
+the same size: 1 GiB is 1,073,741,824 bytes.
+
+=M-x nvemacs-report-index= also shows the number of notes, how many of them
+are in the second set of tables ("with Hangul/Hanja"), and the size of each
+index table in bytes.  Some builds of SQLite cannot report the table sizes.
+
+*** The time to build the index
+
+When nvEmacs finishes building the whole index, it says how long that took:
+
+#+begin_example
+nvEmacs: indexed 4000 notes in 4.8 s
+#+end_example
+
+The home page shows the time too, beside *Last full rebuild*.  For an
+index built before v0.0.10, it shows only the date.
+
+To time a new build, use =M-x nvemacs-index-rebuild=.  It deletes the index,
+not your notes, and builds it again from every note.  This can take a long
+time: in these tests, about 22 minutes for 400,000 notes.
+
+*** The time to search
+
+1. Sort the Notelist in its default order: modified, newest first.
+2. Type a search, and wait for the results.
+3. Use =M-x nvemacs-report-search=, and look at *Last search*.
+
+=done= is the closest to "First 50 matches" in the tables, but it is not
+the same:
+- It includes the time to draw the results.
+- It stops when your screen is full, not at 50 matches.  The report shows
+  how many rows your window needed, such as "40 row(s) of 40 wanted".
+- Like the tables, it leaves out the short pause after you stop typing.
+
+Compare it only if the report says one of these:
+- "screen full": nvEmacs found enough matches to fill the screen.
+- "all found": there were too few to fill it, so nvEmacs found them all.
+
+"interrupted" means that a key was pressed before the search finished, so
+search again.  "listed" means that the Searchbar had no words to search
+for, or that the Notelist was in another order.  "kept list" also means
+that there were no words to search for.  In any other order, nvEmacs finds
+and sorts every match before it shows the first screen.
+
+nvEmacs does not report a time that matches "All matches".
+
+*** The time to start
+
+The home page shows two startup times.  *They are not search times*, and
+there is nothing in the tables to compare them with.
+- *First screen of the notelist*: the time to set up the windows and show
+  the newest notes, after the index step.
+- *Index ready*: the time for the index step, plus the check for changed
+  files.  If nvEmacs had to build the index when it started, this includes
+  the build.
+
+Each one shows the latest time, then the fastest, average and slowest of
+your recent sessions.

@@ -28,7 +28,7 @@ Last updated {written}.
 
 ## Versions
 
-- nvEmacs {version}, Emacs {emacs-version}, SQLite {sqlite-version}
+- nvEmacs {version}, Emacs {emacs-version}, Org {org-version}, SQLite {sqlite-version}
 
 ## Searching
 
@@ -60,4 +60,6 @@ its usual meaning: in an Org note, `C-c C-q` is Org's own tag command.
 nvEmacs rewrites this page when it exits, so edit the template, not this
 file.  Copy `homepage.md` from the `templates` folder of nvEmacs to your
 `nvemacs-template-directory` and change it there, and set
-`nvemacs-homepage-template` to `homepage.md`.
+`nvemacs-homepage-template` to `homepage.md`.  Without a Markdown mode
+installed, this page is mostly plain text.  `TEMPLATES.org`, in nvEmacs's
+`docs` folder, explains more.

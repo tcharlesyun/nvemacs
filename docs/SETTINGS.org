@@ -238,7 +238,7 @@ arrangement fits the frame.
   here is taken from the shipped ones; a styles/ folder here replaces
   the shipped styles (journal.org, topic.org, markdown.md, blank.txt).  Use a folder
   outside the watched folders, or a hidden subfolder, so templates are
-  not indexed.  See [[file:GUIDE.org][GUIDE.org]], "New notes and templates".
+  not indexed.  See [[file:TEMPLATES.org][TEMPLATES.org]].
 
   The default style is not a setting here: choose it with M-x
   nvemacs-note-style-default-set, which keeps it in settings.eld.
@@ -284,13 +284,20 @@ arrangement fits the frame.
 
 - =nvemacs-homepage-template= :: default "homepage.org"
 
-  The template, a file in nvemacs-template-directory.  nvEmacs ships
-  homepage.org and homepage.md; a name not found in your folder is
-  looked up among the shipped ones.
+  The template: a file in nvemacs-template-directory, or a full path.
+  nvEmacs ships homepage.org and homepage.md; a name not found in your
+  folder is looked up among the shipped ones.  The default is Org, shown
+  in Org mode.
+
+  If you have a Markdown mode installed to render Markdown, you can use
+  the Markdown template.  nvEmacs doesn't explain Markdown itself, so
+  you'll need to know how to write it.  Without a Markdown mode, the page
+  is mostly plain text.  See [[file:TEMPLATES.org][TEMPLATES.org]].
 
 - =nvemacs-homepage-file= :: default =nil= = homepage.org in the data directory
 
-  The live page, which nvEmacs overwrites at exit and after an upgrade.
+  The live page, which nvEmacs overwrites at exit, after an upgrade and
+  when the template changes.
   With nil the extension follows the template.  Keep it out of the
   watched folders, or it is indexed as a note.
 
@@ -361,8 +368,8 @@ from the home page.  It lists notes whose header needs attention.
 
 - =nvemacs-state-file= :: default =nil= = state.eld in the data directory
 
-  Remembered values (the tags column width, the sort, the version that
-  wrote the home page).  Safe to delete.
+  Remembered values (the tags column width, the sort, the version and
+  the template that made the home page).  Safe to delete.
 
 - =nvemacs-instrumentation= :: default on (global minor mode)
 
@@ -394,4 +401,6 @@ nvemacs-selected-title     inherits region a selected title on the
                                            Searchbar
 nvemacs-homepage-heading   inherits bold   headings on a Markdown home page
 nvemacs-homepage-code      constant face   `code' on a Markdown home page
+                                           (both only without a Markdown
+                                           mode)
 #+end_example

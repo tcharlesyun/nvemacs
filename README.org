@@ -31,6 +31,8 @@ Useful files:
 | [[file:docs/USAGE.org][docs/USAGE.org]]            | how to search, with examples              |
 | [[file:docs/COMMANDS.org][docs/COMMANDS.org]]         | keys and M-x commands                     |
 | [[file:docs/SETTINGS.org][docs/SETTINGS.org]]         | every setting, with its default           |
+| [[file:docs/TEMPLATES.org][docs/TEMPLATES.org]]        | changing the home page and new notes      |
+| [[file:docs/PERFORMANCE.org][docs/PERFORMANCE.org]]      | how nvEmacs handles large collections     |
 | [[file:docs/ACKNOWLEDGEMENTS.org][docs/ACKNOWLEDGEMENTS.org]] | the projects nvEmacs used for inspiration |
 | [[file:docs/LLM.org][docs/LLM.org]]              | how nvEmacs was made                      |
 | [[file:LICENSE.txt][LICENSE.txt]]               | the GNU General Public License, version 3 |

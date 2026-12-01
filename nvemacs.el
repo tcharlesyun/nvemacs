@@ -4,7 +4,7 @@
 
 ;; Author: T. Charles Yun
 ;; Assisted-by: LLM/Claude Code (2026)
-;; Version: 0.0.9
+;; Version: 0.0.10
 ;; Package-Requires: ((emacs "29.1"))
 ;; Keywords: convenience, text, notes, Notational Velocity
 ;; URL: https://github.com/tcharlesyun/nvemacs
@@ -1682,16 +1682,32 @@ Also sets `nvemacs--listed-dirs' and `nvemacs--listed-sisters'."
     (setq nvemacs--listed-dirs dirs)
     out))
 
+(defun nvemacs--duration (secs)
+  "Return SECS for a message: seconds, or from two minutes, minutes too."
+  (if (< secs 119.95)
+      (format "%.1f s" secs)
+    (let ((s (round secs)))
+      (format "%d min %d s" (/ s 60) (% s 60)))))
+
 (defun nvemacs-index-rebuild ()
-  "Delete the index and build it from every note."
+  "Delete the index and build it from every note.
+Say how long it took; the home page shows it too.  If settings.eld,
+which holds the watched folders, could not be read, this refuses to
+replace an index that can be used."
   (interactive)
-  (nvemacs--comments-restore)
+  (nvemacs--comments-restore)            ; reads settings.eld: first
+  (nvemacs--folders-load-if-none)
+  (when (and (nvemacs--folders-unknown-p)
+             (file-exists-p (nvemacs--index-path))
+             (nvemacs--index-current-p))
+    (nvemacs--folders-require 'nvemacs-index-rebuild))
   (when nvemacs--db (sqlite-close nvemacs--db) (setq nvemacs--db nil))
   (when (file-exists-p (nvemacs--index-path)) (delete-file (nvemacs--index-path)))
   (let* ((db (nvemacs--db))
+         (t0 (float-time))
          (files (nvemacs--note-files))
          (nvemacs--births (nvemacs--birth-times (mapcar #'car files)))
-         (n 0))
+         (n 0) secs)
     (setq nvemacs--skipped nil
           nvemacs--comments-held nil)
     (nvemacs--with-transaction db
@@ -1717,7 +1733,9 @@ Also sets `nvemacs--listed-dirs' and `nvemacs--listed-sisters'."
     ;; text at 100 MB instead of ~1.6x (measured 2026-11-18).
     (sqlite-execute db "VACUUM")
     (nvemacs--malformed-save)
-    (message "nvEmacs: indexed %d notes%s" n (nvemacs--skip-summary))
+    (setq secs (- (float-time) t0))
+    (sqlite-execute db "INSERT OR REPLACE INTO info VALUES ('rebuilt_secs', ?)" (list secs))
+    (message "nvEmacs: indexed %d notes in %s%s" n (nvemacs--duration secs) (nvemacs--skip-summary))
     n))
 
 (defvar nvemacs--plan-batch 1000 "Index entries a plan reads per step.")
@@ -1785,7 +1803,9 @@ now no step blocks typing for long."
        (unless (nvemacs--pl-files p)
          (setq nvemacs--skipped (cl-remove-if-not (lambda (s) (gethash (car s) listed))
                                                   nvemacs--skipped))
-         (maphash (lambda (path _k) (push (cons path nil) (nvemacs--pl-items p))) known)
+         ;; With the folders unknown, nothing was listed: no note is gone.
+         (unless (nvemacs--folders-unknown-p)
+           (maphash (lambda (path _k) (push (cons path nil) (nvemacs--pl-items p))) known))
          (setf (nvemacs--pl-stage p) 'done)))))
   (eq (nvemacs--pl-stage p) 'done))
 
@@ -1841,6 +1861,7 @@ The directories are compared with the index by metadata only, and what
 changed is indexed again.  Return (NEW CHANGED DELETED), the counts.
 Background syncs use the same steps in idle slices."
   (interactive)
+  (nvemacs--folders-load-if-none)
   (let ((db (nvemacs--db)) (new 0) (changed 0) (deleted 0)
         (nvemacs--sync-changes nil))        ; callers search again themselves
     (nvemacs--with-transaction db
@@ -1889,10 +1910,12 @@ of the two widths can differ (a title is at most 2 columns per char)."
   "Offer a rebuild if `nvemacs-search-comments' differs from the index.
 Comments are in the index or not, so only a rebuild can change that.
 Without one the index keeps what it holds, and notes indexed later
-follow it, so a search never sees half of them each way."
+follow it, so a search never sees half of them each way.  Nothing is
+offered when the watched folders are unknown: a rebuild would be refused."
   (let ((indexed (nvemacs--comments-indexed-p)))
     (cond
      ((eq indexed (and nvemacs-search-comments t)) (setq nvemacs--comments-held nil))
+     ((nvemacs--folders-unknown-p) (setq nvemacs--comments-held (list indexed)))
      ((and (not noninteractive)
            (y-or-n-p (format "Comment search is now %s.  Rebuild the index to apply it? "
                              (if nvemacs-search-comments "on" "off"))))
@@ -3060,8 +3083,11 @@ In a flat one, it must be right in it, as for `nvemacs--list-dir'."
 This happens always, even when size and mtime look unchanged: a tag
 edit can keep both.  Only the note's row in the notelist changes: it moves
 to the top (redrawing every listed row after each auto-save stalled
-typing).  WAS is the path the note had, if it has just been moved."
-  (when nvemacs--db
+typing).  WAS is the path the note had, if it has just been moved.
+With the watched folders unknown, do nothing: the note's Added date is
+kept under its folder's name, and would be looked for under another.
+The first check that knows the folders reads the note again."
+  (when (and nvemacs--db (not (nvemacs--folders-unknown-p)))
     (let* ((db nvemacs--db)
            (path (nvemacs--canonical-path path))
            (attrs (file-attributes path))
@@ -3920,6 +3946,21 @@ nvEmacs keeps the choices made in it there, never in the init file."
 For the rest of the session nvEmacs reads no settings from it and writes
 none to it, so the damaged file cannot be replaced.")
 
+(defun nvemacs--folders-unknown-p ()
+  "Non-nil when the watched folders are in a settings.eld that cannot be read.
+The index must then keep its notes: with no folders, every note looks
+as if it were gone.  Folders set in the init file are always known."
+  (and nvemacs--settings-read-only (null nvemacs-watched-directories)))
+
+(defun nvemacs--folders-require (command)
+  "Refuse COMMAND when the watched folders are unknown."
+  (when (nvemacs--folders-unknown-p)
+    (nvemacs--command-error
+     command
+     (format "requires your watched folders, and %s, which holds them, could not be read"
+             (abbreviate-file-name (nvemacs--settings-file)))
+     "Fix or move that file, then restart Emacs")))
+
 (defun nvemacs--settings-parse (f)
   "Read settings file F: (ok . ALIST), or (damaged . REASON).
 A file holding only comments has nothing kept yet.  Anything other than
@@ -3956,6 +3997,30 @@ one list of (KEY . VALUE) pairs is damaged."
       (setq n (1+ n) name (expand-file-name (format "%s-%d.eld" stem n) dir)))
     name))
 
+(defun nvemacs--settings-damaged-help (f reason new)
+  "The help for `nvemacs--settings-damaged': F, REASON and the name NEW in full."
+  (format "nvEmacs cannot read its settings file, which holds your watched folders:
+
+  %s
+  (%s)
+
+No choice changes your notes.
+
+m  Move the file to %s, in the same
+   folder, and start a new settings.eld.  Unless your init file sets
+   your folders, nvEmacs asks for them.  Notes in a folder you leave out
+   leave the index.
+
+l  Load without settings.  Notes already in the index can be searched.
+   Unless your init file sets your folders, the index is not updated.
+   settings.eld is not changed.  Once you have repaired it, restart
+   Emacs.
+
+q  Quit, and leave the file alone.  Once you have repaired it, run
+   M-x nvemacs.
+"
+          (abbreviate-file-name f) reason (file-name-nondirectory new)))
+
 (defun nvemacs--settings-damaged (f reason)
   "Ask what to do with settings file F, unreadable because of REASON.
 Return nil: no settings come from it.  Moving it aside keeps its text
@@ -3966,21 +4031,24 @@ be asked, so it goes on read-only."
   (let* ((new (nvemacs--settings-damaged-name f))
          (key (if noninteractive
                   ?l
+                ;; Emacs adds only a bare "?" to the choices, so the
+                ;; question says what it does.  The help is one text:
+                ;; help for each choice is set in narrow columns, which
+                ;; break a long path.
                 (car (read-multiple-choice
-                      (format "Settings file %s cannot be read (%s).  It holds your watched folders.  Move it to %s and start a new one, load without settings, or quit"
-                              (abbreviate-file-name f) reason (file-name-nondirectory new))
-                      `((?m "move" ,(format "Move it to %s and start a new settings.eld"
-                                            (file-name-nondirectory new)))
-                        (?l "load without settings"
-                            "Go on without settings; nothing is written to settings.eld this session")
-                        (?q "quit" "Stop, and leave the file alone")))))))
+                      (format "%s is damaged (%s).  Your notes are safe.  Type ? for help"
+                              (file-name-nondirectory f) reason)
+                      '((?m "move it and start new")
+                        (?l "load without settings")
+                        (?q "quit"))
+                      (nvemacs--settings-damaged-help f reason new))))))
     (pcase key
       (?m (rename-file f new)
           (message "nvEmacs: moved the unreadable settings.eld to %s; a new one starts now"
                    (abbreviate-file-name new))
           nil)
       (?l (setq nvemacs--settings-read-only t)
-          (message "nvEmacs: %s cannot be read (%s); this session reads and writes no settings"
+          (message "nvEmacs: %s cannot be read (%s); no settings are read or written until you fix it and restart Emacs"
                    (abbreviate-file-name f) reason)
           nil)
       (_ (nvemacs--command-error
@@ -4026,7 +4094,7 @@ An old copy of a moved key in state.eld is removed, so it cannot come back."
        (or this-command 'nvemacs)
        (format "requires a readable settings.eld, and %s could not be read, so this session changes no settings"
                (abbreviate-file-name f))
-       "Fix or move that file, then restart nvEmacs"))
+       "Fix or move that file, then restart Emacs"))
     (nvemacs--private-directory (file-name-directory f))
     (with-temp-buffer
       (insert ";; nvEmacs settings: the choices made in nvEmacs (written by nvEmacs).\n"
@@ -6343,6 +6411,7 @@ into: nothing is written for a note abandoned empty (auto-save writes
 it once modified), and one closed as it started, its typing undone,
 goes to the Trash."
   (interactive (list (nvemacs--searchbar-title)))
+  (nvemacs--folders-require 'nvemacs-note-new)
   (nvemacs--history-end 'opened)
   (let* ((style (or style (nvemacs--style-default 'nvemacs-note-new)))
          (time (nvemacs--clock))
@@ -7906,8 +7975,16 @@ edits those notes."
                                  (nvemacs--new-notes-due kept)))))
         (nvemacs--folders-set kept)))))
 
+(defun nvemacs--folders-load-if-none ()
+  "Load the watched folders if none are set, as before the first start.
+With none set, an index command would take every note out of the index."
+  (unless nvemacs-watched-directories (nvemacs--folders-load)))
+
 (defun nvemacs--folders-check-own (command)
-  "Refuse COMMAND when the watched folders were set in the init file."
+  "Refuse COMMAND unless nvEmacs keeps the watched folders and knows them.
+It does not keep them when the init file sets them.  Checked before
+anything is asked or changed."
+  (nvemacs--folders-require command)
   (when nvemacs--folders-from-init
     (nvemacs--command-error
      command
@@ -8455,7 +8532,10 @@ A buffer the user had open before nvEmacs is theirs to save."
 (defun nvemacs--note-relocate (command old new)
   "For COMMAND, move note OLD to NEW inside the watched folders.
 Its edits are written first.  Its sister file, buffer, created date and
-index entry follow.  The date is kept, so its row keeps its place."
+index entry follow.  The date is kept, so its row keeps its place.
+With the watched folders unknown this is refused: the created date
+could not be found, and would be lost."
+  (nvemacs--folders-require command)
   (nvemacs--note-settle-edits command old)
   (let ((buf (find-buffer-visiting old))
         (created (gethash (nvemacs--dates-key old) (nvemacs--dates-table))))
@@ -8663,8 +8743,8 @@ in a buffer you had open before nvEmacs must be saved or reverted first."
 ;;;; Home page
 ;;
 ;; A plain Org or Markdown file in the data directory, built from a template
-;; when nvEmacs exits, or at the first launch of a new version, and shown in
-;; the notecontent at launch.  Org pages are
+;; when nvEmacs exits, or at the first launch of a new version or with another
+;; template, and shown in the notecontent at launch.  Org pages are
 ;; rendered by Org, loaded only after the notelist is on screen (about 200 ms).
 ;; Markdown pages use a small viewer: markdown-mode is not part of Emacs.
 ;; What a crash could make stale (edits to recover) is worked out at launch
@@ -8687,9 +8767,15 @@ or it is indexed as a note."
   :package-version '(nvemacs . "0.0.3"))
 
 (defcustom nvemacs-homepage-template "homepage.org"
-  "Template of the home page, a file in `nvemacs-template-directory'.
-nvEmacs ships homepage.org and homepage.md.  A name not found there is
-looked up among the shipped templates."
+  "Template of the home page.
+This is a file in `nvemacs-template-directory', or a full path.  nvEmacs
+ships homepage.org and homepage.md.  A name not found there is looked up
+among the shipped templates.  The default is Org, shown in Org mode.
+
+If you have a Markdown mode installed to render Markdown, you can use the
+Markdown template.  nvEmacs doesn't explain Markdown itself, so you'll
+need to know how to write it.  Without a Markdown mode, the page is
+mostly plain text.  See docs/TEMPLATES.org."
   :type 'string
   :package-version '(nvemacs . "0.0.3"))
 
@@ -8700,10 +8786,10 @@ looked up among the shipped templates."
   :package-version '(nvemacs . "0.0.3"))
 
 (defface nvemacs-homepage-heading '((t :inherit bold))
-  "Face of the headings on a Markdown home page.")
+  "Face of the headings on a Markdown home page, without a Markdown mode.")
 
 (defface nvemacs-homepage-code '((t :inherit font-lock-constant-face))
-  "Face of `code' on a Markdown home page.")
+  "Face of `code' on a Markdown home page, without a Markdown mode.")
 
 (defconst nvemacs--homepage-history-size 20 "Sessions of timings to keep.")
 (defconst nvemacs--homepage-recent-notes 8 "Recently edited notes to list.")
@@ -8923,6 +9009,12 @@ new notes and the read-only docs folder."
        (format "\n- New notes go in %s (nvemacs-new-note-directory, in your init file)"
                (nvemacs--homepage-code new md))))))
 
+(declare-function org-release "org-version" ())
+
+(defun nvemacs--org-version ()
+  "Return Org's version without loading Org, which takes about 200 ms."
+  (if (require 'org-version nil t) (org-release) "unknown"))
+
 (defun nvemacs--homepage-values (md)
   "Return the alist (PLACEHOLDER . TEXT) of the home page, in Markdown if MD."
   (let* ((db (nvemacs--db))
@@ -8931,6 +9023,7 @@ new notes and the read-only docs folder."
     `(("written" . ,(format-time-string "%F %R"))
       ("version" . ,(or nvemacs-version "unknown"))
       ("emacs-version" . ,emacs-version)
+      ("org-version" . ,(nvemacs--org-version))
       ("sqlite-version" . ,(caar (sqlite-select db "SELECT sqlite_version()")))
       ("notes" . ,(nvemacs--group-digits (nvemacs--note-count)))
       ("notes-size" . ,(funcall size (caar (sqlite-select db "SELECT sum(size) FROM meta"))))
@@ -8947,8 +9040,11 @@ new notes and the read-only docs folder."
       ("index-file" . ,(nvemacs--homepage-code index md))
       ("index-size" . ,(funcall size (file-attribute-size (file-attributes index))))
       ("last-rebuild"
-       . ,(or (caar (sqlite-select db "SELECT value FROM info WHERE key = 'rebuilt'"))
-              "not recorded"))
+       . ,(let ((when (caar (sqlite-select db "SELECT value FROM info WHERE key = 'rebuilt'")))
+                (secs (caar (sqlite-select db "SELECT value FROM info WHERE key = 'rebuilt_secs'"))))
+            (cond ((null when) "not recorded")
+                  ((numberp secs) (format "%s (took %s)" when (nvemacs--duration secs)))
+                  (t when))))
       ("list-time" . ,(nvemacs--homepage-times :list-ms))
       ("index-ready" . ,(nvemacs--homepage-times :ready-ms))
       ("malformed-file" . ,(nvemacs--malformed-file))
@@ -8962,10 +9058,19 @@ new notes and the read-only docs folder."
       ("recent" . ,(nvemacs--homepage-recent md))
       ("commands" . ,(nvemacs--homepage-commands md)))))
 
+(defun nvemacs--homepage-made-by (template)
+  "Return what state.eld records of a page this nvEmacs makes from TEMPLATE."
+  `((homepage-version . ,nvemacs-version) (homepage-template . ,template)))
+
+(defun nvemacs--homepage-made-by-p (template state)
+  "Non-nil if STATE says this nvEmacs made the saved page from TEMPLATE."
+  (cl-every (lambda (item) (equal (alist-get (car item) state) (cdr item)))
+            (nvemacs--homepage-made-by template)))
+
 (defun nvemacs--homepage-write ()
   "Write the home page file from its template; return the file, or nil.
-The version writing it is remembered, so a later version can tell the
-saved page is not its own."
+The version writing it and the template are remembered, so a later start
+can tell that the saved page is from another version or template."
   (let ((tpl (nvemacs--homepage-template-file)) (file (nvemacs--homepage-file)))
     (when tpl
       (nvemacs--malformed-save)         ; the page links to it
@@ -8977,9 +9082,11 @@ saved page is not its own."
         (nvemacs--private-directory (file-name-directory file))
         (with-temp-buffer (insert text) (nvemacs--write-file file))
         (let ((state (nvemacs--state-read)))
-          (unless (equal (alist-get 'homepage-version state) nvemacs-version)
-            (nvemacs--state-write (cons (cons 'homepage-version nvemacs-version)
-                                        (assq-delete-all 'homepage-version state)))))
+          (unless (nvemacs--homepage-made-by-p tpl state)
+            (nvemacs--state-write
+             (append (nvemacs--homepage-made-by tpl)
+                     (assq-delete-all 'homepage-template
+                                      (assq-delete-all 'homepage-version state))))))
         file))))
 
 (defun nvemacs--homepage-save ()
@@ -8990,13 +9097,13 @@ saved page is not its own."
 
 (defun nvemacs--homepage-text ()
   "Return the home page's text, first writing it if it needs it.
-That is when it is missing, older than its template, or saved by another
-version of nvEmacs."
+That is when it is missing, older than its template, or made by another
+version of nvEmacs or from another template: one just chosen can be older
+than the saved page."
   (let ((file (nvemacs--homepage-file)) (tpl (nvemacs--homepage-template-file)))
     (when (and tpl (or (not (file-exists-p file))
                        (file-newer-than-file-p tpl file)
-                       (not (equal (alist-get 'homepage-version (nvemacs--state-read))
-                                   nvemacs-version))))
+                       (not (nvemacs--homepage-made-by-p tpl (nvemacs--state-read)))))
       (nvemacs--homepage-write))
     (when (file-readable-p file)
       (with-temp-buffer
@@ -9013,8 +9120,15 @@ A crash skips the exit write, so none of this can be stored in it."
          (pending (length (nvemacs--pending-records)))
          (orphans (if (plist-get run :checked) (length (nvemacs--orphan-tag-files)) 0))
          (malformed (car (nvemacs--malformed-counts)))
+         (unknown (nvemacs--folders-unknown-p))
          (attention
           (append
+           (when unknown
+             (list (concat "settings.eld, which holds your watched folders, could not be read,"
+                           " so the notes listed may be out of date: fix or move "
+                           (nvemacs--homepage-code
+                            (abbreviate-file-name (nvemacs--settings-file)) md)
+                           ", then restart Emacs")))
            (when (> pending 0)
              (list (concat (funcall plural pending "note has" "notes have")
                            " unsaved edits: M-x nvemacs-edits-recover")))
@@ -9033,13 +9147,14 @@ A crash skips the exit write, so none of this can be stored in it."
              (list (concat (funcall plural orphans "tag file has no note" "tag files have no note")
                            ": M-x nvemacs-report-index"))))))
     (concat
-     (when (or (null (nvemacs--writable-folders)) (zerop (nvemacs--note-count)))
+     (when (and (not unknown)            ; adding a folder would be refused
+                (or (null (nvemacs--writable-folders)) (zerop (nvemacs--note-count))))
        (concat h "Getting started\n\n"
                "- Choose your notes folders: M-x nvemacs-index-folder-add\n\n"))
      (when attention
        (concat h "Needs attention\n\n"
                (mapconcat (lambda (a) (concat "- " a)) attention "\n") "\n\n"))
-     (when (plist-get run :checked)
+     (when (and (plist-get run :checked) (not unknown)) ; nothing was compared
        (let ((n (plist-get run :new)) (c (plist-get run :changed)) (d (plist-get run :deleted)))
          (concat h "Since last session\n\n"
                  (if (zerop (+ n c d))
@@ -9061,8 +9176,9 @@ The page is a plain file, so a path outside the notes is refused."
      "Press g to refresh the page and then try another link"))))
 
 (defun nvemacs--homepage-link-path ()
-  "Return the path of the Org note link at point, or nil."
-  (let ((pos (point)) (found nil))
+  "Return the path of the note link at point, or nil.
+On a Markdown page the link is a button, and on an Org page it is text."
+  (let ((pos (point)) (found (get-char-property (point) 'nvemacs-path)))
     (save-excursion
       (beginning-of-line)
       (while (and (not found)
@@ -9072,10 +9188,11 @@ The page is a plain file, so a path outside the notes is refused."
           (setq found (match-string-no-properties 1)))))
     found))
 
-(defun nvemacs--homepage-org-follow ()
+(defun nvemacs--homepage-follow (&rest _)
   "Open the note link at point; return non-nil if there is one.
-An `org-open-at-point-functions' entry: left to Org, a click would open
-the note in some other window instead of nvEmacs's notecontent."
+An entry of `org-open-at-point-functions' and, for markdown-mode, of
+`markdown-follow-link-functions'.  Left to them, the note would open
+in some other window, or in a web browser."
   (let ((path (nvemacs--homepage-link-path)))
     (when path
       (nvemacs--homepage-open-path path)
@@ -9084,7 +9201,7 @@ the note in some other window instead of nvEmacs's notecontent."
 (defun nvemacs-homepage-open-link ()
   "Open the note whose title is at point on the home page."
   (interactive)
-  (unless (nvemacs--homepage-org-follow)
+  (unless (nvemacs--homepage-follow)
     (message "%s" (nvemacs--command-text 'nvemacs-homepage-open-link
                                          "requires a note's title at the cursor"
                                          "Move to a title and then re-run the command"))))
@@ -9096,12 +9213,70 @@ RET on a note's title opens it.
   :lighter " home")
 
 (define-derived-mode nvemacs-homepage-md-mode special-mode "nvEmacs home"
-  "A home page from a Markdown template, with its markup hidden."
+  "A home page from a Markdown template, when Emacs has no Markdown mode.
+Headings, `code' and links to notes are formatted, with their markup
+hidden.  The rest is plain text."
   (setq-local truncate-lines t))
 
+(defconst nvemacs--homepage-md-link "\\[\\([^]\n]*\\)\\](<file:\\([^>\n]+\\)>)"
+  "Regexp of a note link on a Markdown page: its title, then its path.")
+
+(defvar-local nvemacs--homepage-md-for 'none
+  "The Markdown mode this page was set up for, nil if Emacs had none.
+That mode may not have worked.  Any change of mode resets this to `none'.")
+
+(defun nvemacs--homepage-md-user-mode ()
+  "Return the mode Emacs uses for a file named as the template, or nil.
+Only the name counts: the page holds note titles, which must not choose."
+  (let ((mode (assoc-default nvemacs-homepage-template auto-mode-alist #'string-match-p)))
+    (if (fboundp 'major-mode-remap)     ; Emacs 30
+        (major-mode-remap mode)
+      (or (cdr (assq mode major-mode-remap-alist)) mode))))
+
+(defun nvemacs--homepage-md-start (mode)
+  "Turn on MODE, the user's Markdown mode; return non-nil if it worked.
+One that lacks something it needs can end in Text mode instead, as
+`markdown-ts-mode' does without its parsers.  Nothing on the page can
+set local variables."
+  (let ((enable-local-variables nil))
+    (and (with-demoted-errors "nvEmacs: showing the home page in your Markdown mode: %S"
+           (funcall mode)
+           t)
+         (not (memq major-mode '(text-mode fundamental-mode))))))
+
+(defun nvemacs--homepage-md-push (button)
+  "Open the note of BUTTON, a link on a Markdown page."
+  (nvemacs--homepage-open-path (button-get button 'nvemacs-path)))
+
 (defun nvemacs--homepage-md-view ()
-  "Show this buffer's Markdown with the markup hidden and links as buttons."
-  (unless (derived-mode-p 'nvemacs-homepage-md-mode) (nvemacs-homepage-md-mode))
+  "Show this buffer's Markdown in the user's Markdown mode, if there is one.
+Otherwise nvEmacs formats it.  A mode is turned on once and not at every
+draw, even if it did not work: it could warn or ask something each time."
+  (let ((mode (nvemacs--homepage-md-user-mode)))
+    (unless (eq mode nvemacs--homepage-md-for)
+      (unless (and mode (nvemacs--homepage-md-start mode))
+        (nvemacs-homepage-md-mode))
+      (setq nvemacs--homepage-md-for mode)))
+  (if (derived-mode-p 'nvemacs-homepage-md-mode)
+      (nvemacs--homepage-md-format)
+    (nvemacs--homepage-md-buttons)
+    (font-lock-flush)))
+
+(defun nvemacs--homepage-md-buttons ()
+  "Make the page's note links buttons, and leave how they look to the mode.
+These are overlays: a Markdown mode can put its own keys on a link as text
+properties, which come before a minor mode's keys but not an overlay's."
+  (add-hook 'markdown-follow-link-functions #'nvemacs--homepage-follow nil t)
+  (save-excursion
+    (goto-char (point-min))
+    (while (re-search-forward nvemacs--homepage-md-link nil t)
+      (make-button (match-beginning 0) (match-end 0)
+                   'face nil 'follow-link t
+                   'nvemacs-path (match-string-no-properties 2)
+                   'action #'nvemacs--homepage-md-push))))
+
+(defun nvemacs--homepage-md-format ()
+  "Format this buffer's Markdown: hide the markup and make links buttons."
   (save-excursion
     (goto-char (point-min))
     (while (re-search-forward "^\\(#+ \\).*$" nil t)
@@ -9113,12 +9288,11 @@ RET on a note's title opens it.
       (put-text-property (match-beginning 0) (match-beginning 1) 'invisible t)
       (put-text-property (match-end 1) (match-end 0) 'invisible t))
     (goto-char (point-min))
-    (while (re-search-forward "\\[\\([^]\n]*\\)\\](<file:\\([^>\n]+\\)>)" nil t)
+    (while (re-search-forward nvemacs--homepage-md-link nil t)
       (let ((title (match-string 1)) (path (match-string 2)))
         (replace-match "" t t)
         (insert-text-button title 'follow-link t 'nvemacs-path path
-                            'action (lambda (b) (nvemacs--homepage-open-path
-                                                 (button-get b 'nvemacs-path))))))))
+                            'action #'nvemacs--homepage-md-push)))))
 
 (defvar org-startup-folded)
 (defvar org-hide-emphasis-markers)
@@ -9137,15 +9311,19 @@ can set local variables."
           (org-hide-leading-stars t))
       (org-mode))
     (setq-local org-hide-leading-stars t org-hide-emphasis-markers t)
-    (add-hook 'org-open-at-point-functions #'nvemacs--homepage-org-follow nil t))
+    (add-hook 'org-open-at-point-functions #'nvemacs--homepage-follow nil t))
   (font-lock-flush))
 
 (defun nvemacs--homepage-render ()
   "Draw the home page buffer and return it, or nil with no page to show."
   (let ((text (nvemacs--homepage-text)) (md (nvemacs--homepage-md-p)))
     (when text
-      ;; Org takes about 200 ms to load: keep the notelist on screen meanwhile.
-      (unless (or md (featurep 'org)) (redisplay))
+      ;; Org takes about 200 ms to load, and a Markdown mode may take time
+      ;; too: keep the notelist on screen meanwhile.
+      (when (if md
+                (autoloadp (indirect-function (nvemacs--homepage-md-user-mode)))
+              (not (featurep 'org)))
+        (redisplay))
       (with-current-buffer (get-buffer-create nvemacs--homepage-name)
         (let ((inhibit-read-only t) (pos (point))
               (starts (mapcar (lambda (w) (cons w (window-start w)))

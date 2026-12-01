@@ -317,8 +317,9 @@ Modes
   nvemacs-mode                    Major mode of *nvEmacs* (set by nvemacs).
   nvemacs-note-mode               Minor mode in notes nvEmacs opened.
   nvemacs-homepage-mode           Minor mode with the home page's keys.
-  nvemacs-homepage-md-mode        Major mode of a Markdown home page.  An Org
-                                  page uses org-mode.
+  nvemacs-homepage-md-mode        Major mode of a Markdown home page when
+                                  Emacs has no Markdown mode.  An Org page
+                                  uses org-mode.
   nvemacs-edits-mode              Major mode of the list of unsaved edits.
 #+end_example
 

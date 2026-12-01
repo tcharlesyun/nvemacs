@@ -11,7 +11,8 @@
 * nvEmacs — Guide
 
 How nvEmacs works, from the first start to the files it writes.  See
-[[file:INSTALL.org][INSTALL.org]] to install it, [[file:USAGE.org][USAGE.org]] for searching and
+[[file:INSTALL.org][INSTALL.org]] to install it, [[file:USAGE.org][USAGE.org]] for searching,
+[[file:TEMPLATES.org][TEMPLATES.org]] to change the home page or new notes, and
 [[file:COMMANDS.org][COMMANDS.org]] for keys.
 
 ** Getting started
@@ -167,17 +168,32 @@ up to date.
 A note in nvEmacs's docs folder opens read-only, and its header line
 says why: an upgrade replaces that folder.
 
-The page is a plain Org file, rendered by Org and rewritten when nvEmacs
-exits or first starts at a new version, so change the template rather than
-the page: copy templates/homepage.org to your nvemacs-template-directory
-and edit it.  Besides the page's own placeholders ({notes}, {folders},
-{recent} and the rest, as in the shipped file), it can use {time:FORMAT}
-as note templates do, for example {time:%A %d %B}.  For Markdown, use
-homepage.md:
+The page is made from a template.  You can edit a copy of the template or
+use a different one, in Org or Markdown.  When you do, nvEmacs makes the
+page again.  It overwrites the page, so always change the template.
+[[file:TEMPLATES.org][TEMPLATES.org]] explains how.
 
-#+begin_example
-    (setq nvemacs-homepage-template "homepage.md")
-#+end_example
+** Org and Markdown
+:PROPERTIES:
+:CUSTOM_ID: org-and-markdown
+:END:
+
+nvEmacs relies on Emacs's modes to make text look good.  It formats very
+little itself.
+
+- Org: the default home page, M-x nvemacs-usage and your Org notes are
+  all shown in Org mode, which comes with Emacs.  The home page lists the
+  version of Org under "Versions".
+- Markdown: your Markdown notes open in the mode Emacs uses for them.
+  Emacs does not turn on a Markdown mode by default, and without one they
+  are plain text.
+
+The home page is Org by default.  If you have a Markdown mode installed to
+render Markdown, you can use the Markdown template.  nvEmacs doesn't
+explain Markdown itself, so you'll need to know how to write it.  Without
+a Markdown mode, a Markdown home page is mostly plain text: nvEmacs
+formats only headings, code and links to notes.  See
+[[file:TEMPLATES.org][TEMPLATES.org]].
 
 ** Searching
 :PROPERTIES:
@@ -336,147 +352,17 @@ would make; press a style's key to make the note, titled with the
 search, or C-g or q to cancel.  The default is journal until you choose
 another with M-x nvemacs-note-style-default-set.
 
-Styles
+nvEmacs comes with four styles:
 
-Each file in the styles/ folder of nvemacs-template-directory is a
-style, named by its file name: styles/journal.org is the journal style.
-Its first lines may be settings, which are left out of the note:
+- journal (key j): an Org note named by the time and title
+- topic (key t): the same Org text, named by the title
+- markdown (key m): Markdown front matter, named by the time and title
+- blank (key b): an empty text note named by the title
 
-#+begin_example
-  nvemacs-filename: {time:%Y-%m-%d-%Hh%Mm}-{title}
-  nvemacs-key: j
-  nvemacs-folder: work/
-#+end_example
-
-- nvemacs-filename: is the file name without its extension; the title
-  has spaces and punctuation turned into _.  Without this line the
-  title names the note.  With no title either, the time stamp does.
-- nvemacs-key: is the key that picks the style after C-c C-m, one letter
-  or digit.  Without it, or if another style has it, the style gets the
-  next free digit.
-- nvemacs-folder: puts the note in that folder, inside the folder for
-  new notes (see M-x nvemacs-index-folder-new-notes), or at a full path.
-  Either way it must be inside a watched folder.  If it does not exist
-  yet, the menu says so, and making a note asks to create it.
-
-The settings end at the first other line.  Everything after them is the
-new note's text, copied as written with its placeholders filled in.  The
-file's extension is the note's extension, and must be one of
-nvemacs-import-extensions (org, md, txt by default) so the note is
-indexed.  A style file holding only settings makes an empty note.
-
-A style file with a problem -- an unknown setting such as a misspelled
-nvemacs-fliename:, an extension that is not a note type, or a folder
-outside the watched folders -- is not offered: the C-c C-m menu lists it
-under "Not offered", with why.  If the default style is the one with the
-problem, a new note is refused and the problem named, rather than made
-in another style.
-
-Shipped styles
-
-nvemacs-template-directory defaults to the templates/ folder that comes
-with nvEmacs.  Its styles/ folder holds four styles.
-
-styles/journal.org (key j, the default), named by the time and title:
-
-#+begin_example
-    nvemacs-filename: {time:%Y-%m-%d-%Hh%Mm}-{title}
-    nvemacs-key: j
-    ,#+emacs:    <!-- ; -*-Org-*- -->
-    ,#+Title:    {title}
-    ,#+Author:   {author}
-    ,#+Created:  {time:%Y-%m-%d-%H:%M:%S}
-    ,#+Date:     {time:[%Y-%m-%d %a %H:%M]}
-    ,#+STARTUP:  hidestars
-    ,#+STARTUP:  odd
-    ,#+OPTIONS:  padline:no
-    ,#+OPTIONS:  toc:1
-    ,#+filename: {path}
-    ,#+Weather:
-    ,#+filetags:
-    ,#+Notes:    add a hidden note here.
-#+end_example
-
-styles/topic.org (key t) has the same text, named by the title alone.
-
-styles/markdown.md (key m), named like journal, has the same fields as
-YAML front matter; the STARTUP and OPTIONS lines are Org settings with no
-Markdown equivalent:
-
-#+begin_example
-    nvemacs-filename: {time:%Y-%m-%d-%Hh%Mm}-{title}
-    nvemacs-key: m
-    ---
-    title: {title-yaml}
-    author: {author-yaml}
-    created: {time:%Y-%m-%d-%H:%M:%S}
-    date: {time:%Y-%m-%dT%H:%M:%S%:z}
-    filename: {path-yaml}
-    weather:
-    tags: []
-    notes: add a hidden note here.
-    ---
-#+end_example
-
-The -yaml placeholders keep the front matter valid YAML, for GitHub and
-Markdown viewers: a title stays plain unless YAML would misread it, and
-is then quoted.  "Garden plans" is written as is; "Budget: Q1", "#ideas",
-"Yes" and "2026" are written in quotes, since YAML would read them as
-broken, a comment, true and a number.  Tags nvEmacs adds to front matter
-follow the same rule.
-
-styles/blank.txt (key b) holds only its settings: an empty plain-text
-note named by the title, for a quick list.
-
-Placeholders, filled when the note is made:
-
-#+begin_example
-  {title}         the title (the search text; empty for an untitled note)
-  {author}        your name, from the Emacs variable user-full-name
-  {time:FORMAT}   the time, formatted by format-time-string; see
-                  https://www.gnu.org/software/emacs/manual/html_node/elisp/Time-Parsing.html
-  {path}          the new note's full file name
-  {NAME-yaml}     any of these as a YAML value: quoted only when YAML
-                  needs it (for front matter)
-#+end_example
-
-One clock reading fills both the file name and {time:...}, so they agree.
-Any other {word} is left as written.
-
-What nvEmacs reads back from these notes: the title (#+Title:, title:),
-the created date (#+Created:, created:) and the tags (#+filetags:,
-tags: [a, b]).  The other #+ lines and the whole front matter are not
-indexed, so "add a hidden note here" is never a search hit.
-
-Your own templates
-
-nvemacs-template-directory holds both kinds of template: the home page
-(homepage.org or homepage.md, see "The home page") and styles/.  A home
-page template not found there is taken from the shipped ones; a styles/
-folder there replaces the shipped styles, so deleting a style file
-removes the style.
-
-1.  Make a folder for them, outside your watched folders or in a hidden
-   subfolder of one (.templates/), so templates are never listed as
-   notes.  Copy the shipped styles/ folder there to start from.
-2.  Add, change or delete style files: a work.org, a shopping.txt.  Each
-   is a style at once; nothing else needs setting.
-3.  Point nvEmacs at the folder:
-
-   #+begin_example
-       (setq nvemacs-template-directory "~/notes/.templates/")
-   #+end_example
-
-What goes inside a template is defined by its format, not by nvEmacs:
-
-- Org: in-buffer settings (#+TITLE, #+STARTUP, #+OPTIONS, #+FILETAGS,
-  ...) are described in the Org manual, https://orgmode.org/manual/ —
-  see "In-buffer Settings" and "Export Settings".
-- Markdown: front matter is defined by the tool that reads it (static
-  site generators, Pandoc, Obsidian, ...); see its manual, for example
-  Pandoc's YAML metadata blocks,
-  https://pandoc.org/MANUAL.html#extension-yaml_metadata_block.
-- Any other format: see that format's own documentation.
+Each style is a template, so you can change them and add your own.
+[[file:TEMPLATES.org][TEMPLATES.org]] explains how, with every setting and placeholder.  If a
+style file has a problem, the C-c C-m menu lists it under "Not offered",
+with why.
 
 ** Tags
 :PROPERTIES:
@@ -514,8 +400,8 @@ and every file in it too: the index holds the text of every note.
                   a tags column width you set, comment search and search
                   history on or off.  Keep it.  If it cannot be read (say,
                   after a hand edit), nvEmacs asks: move it aside to
-                  settings-damaged-<date>.eld and start a new one, go on
-                  without settings and write none this session, or quit.
+                  settings-damaged-<date>.eld and start a new one, load
+                  without settings (see below), or quit.
   state.eld       remembered values (the tags column width from the last
                   session, the sort).  Safe to delete.
   history.jsonl   your recent searches, while search history is on.
@@ -524,15 +410,28 @@ and every file in it too: the index holds the text of every note.
                   to their notes.  Each is removed once its note is
                   written.
   discarded/      edits you chose to discard, kept for 7 days.
-  homepage.org    the home page, rewritten at exit and after an upgrade.
-                  It lists note titles and paths.  Move it with
-                  nvemacs-homepage-file.
+  homepage.org    the home page (homepage.md from a Markdown template),
+                  rewritten at exit, after an upgrade and when its
+                  template changes.  It lists note titles and paths.
+                  Move it with nvemacs-homepage-file.
   session-times.eld  index and Notelist timings of the last 20 sessions.
   nvemacs-log/    small measurement logs (startup, sessions, syncs), each
                   capped at 10 KB: counts and timings only, never note
                   text, searches or file names.  M-x nvemacs-report-all
                   shows them; M-x nvemacs-instrumentation turns them off.
 #+end_example
+
+If you load without settings, nvEmacs neither reads nor writes
+settings.eld until you restart Emacs.  Unless your init file sets your
+watched folders, nvEmacs does not know them either, so it keeps the notes
+already in the index but does not update it.  You can still search, open
+and edit those notes, and your edits are saved to their files, but
+searches do not find the changes yet.  Commands that need your folders
+are refused: adding or removing one, creating, renaming or moving a note
+within them, and rebuilding an index that can be used.  Once you have
+repaired the file and restarted Emacs, nvEmacs compares the index with
+the folders listed there and brings it up to date.  Notes in a folder no
+longer listed leave the index, but their files stay where they are.
 
 Your notes are written only when you save one, when you leave a note
 nvEmacs opened after changing its text or tags, and when nvEmacs exits
