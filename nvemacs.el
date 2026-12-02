@@ -4,7 +4,7 @@
 
 ;; Author: T. Charles Yun
 ;; Assisted-by: LLM/Claude Code (2026)
-;; Version: 0.0.11
+;; Version: 0.1.0
 ;; Package-Requires: ((emacs "29.1"))
 ;; Keywords: convenience, text, notes, Notational Velocity
 ;; URL: https://github.com/tcharlesyun/nvemacs
@@ -502,6 +502,59 @@ See `nvemacs-tags-in-file-extensions'."
   "[ \t]*#\\+begin_\\(src\\|example\\|export\\|comment\\)\\(?:[ \t]\\|$\\)"
   "The first line of an Org block whose lines are not keywords or comments.
 Group 1 is the block's type.  Use it with `case-fold-search' on.")
+
+(defun nvemacs--section-text (s)
+  "Return heading text S trimmed, each run of spaces and tabs one space.
+A phrase typed with one space then matches however the heading spaced it."
+  (string-trim (replace-regexp-in-string "[ \t]+" " " s)))
+
+(defun nvemacs--org-sections ()
+  "Return the Org headings in the buffer as ((TEXT . POS) ...), in order.
+TEXT is without the stars and the tags (`nvemacs--org-heading-regexp'),
+and keeps a TODO keyword and priority; POS is where the line starts.  A
+heading inside a block is code, as a key there is (`nvemacs--org-scan')."
+  (let ((case-fold-search t) (out nil))
+    (save-excursion
+      (goto-char (point-min))
+      (while (re-search-forward "^\\(?:\\*\\|[ \t]*#\\+begin_\\)" nil t)
+        (beginning-of-line)
+        (let ((bol (point)) (next (line-beginning-position 2)))
+          (cond
+           ((looking-at nvemacs--org-block-regexp)
+            (let ((type (downcase (match-string 1))))
+              (forward-line 1)
+              (goto-char (if (re-search-forward (concat "^[ \t]*#\\+end_" type "[ \t]*$") nil t)
+                             (min (point-max) (1+ (point)))
+                           next))))
+           ((looking-at nvemacs--org-heading-regexp)
+            (let ((text (nvemacs--section-text (match-string-no-properties 1))))
+              (unless (string-empty-p text) (push (cons text bol) out)))
+            (goto-char next))
+           (t (goto-char next))))))
+    (nreverse out)))
+
+(defconst nvemacs--md-section-regexp
+  " \\{0,3\\}#\\{1,6\\}[ \t]+\\(.*?\\)\\(?:[ \t]+#+\\)?[ \t]*$"
+  "A Markdown ATX heading, for `looking-at' at the start of a line.
+It is one to six # and a space (CommonMark).  Group 1 is its text,
+without a closing run of #.")
+
+(defun nvemacs--md-sections (fm)
+  "Return the ATX headings in the Markdown buffer as ((TEXT . POS) ...).
+FM is the front matter (`nvemacs--md-front-matter') or nil: its # lines
+are comments, and lines inside code fences are code.  POS is where the
+line starts."
+  (let ((out nil) (fence nil))
+    (save-excursion
+      (goto-char (if fm (nth 2 fm) (point-min)))
+      (while (re-search-forward "^\\(?:[ \t]*\\(?:```\\|~~~\\)\\| \\{0,3\\}#\\)" nil t)
+        (beginning-of-line)
+        (cond ((looking-at "[ \t]*\\(?:```\\|~~~\\)") (setq fence (not fence)))
+              ((and (not fence) (looking-at nvemacs--md-section-regexp))
+               (let ((text (nvemacs--section-text (match-string-no-properties 1))))
+                 (unless (string-empty-p text) (push (cons text (point)) out)))))
+        (forward-line 1)))
+    (nreverse out)))
 
 (defun nvemacs--org-drawer-end ()
   "With point on a `:PROPERTIES:' line, return the start of the line after `:END:'.
@@ -1026,7 +1079,8 @@ PREVIEW, the body as one line (`nvemacs--preview');
 CREATED, the declared created date in seconds, or nil;
 CREATED-PARTS, that date as written, (WALL . OFFSET): `nvemacs--date-parts';
 FIELDS, the note's keys and header comments (see `nvemacs--org-scan');
-PROBLEMS, what is wrong with its header, ((KIND LINE DETAIL) ...).
+PROBLEMS, what is wrong with its header, ((KIND LINE DETAIL) ...);
+SECTIONS, its headings, ((TEXT . POS) ...): `nvemacs--org-sections'.
 The buffer is modified."
   (let* ((case-fold-search t)
          (ext (downcase (or (file-name-extension path) "")))
@@ -1035,12 +1089,14 @@ The buffer is modified."
          (tags nil)
          (created nil)
          (fields nil)
-         (problems nil))
+         (problems nil)
+         (sections nil))
     ;; Per-extension filters, built in for Org and Markdown.
     (goto-char (point-min))
     (cond
      ((equal ext "org")
       (setq tags (nvemacs--org-tags-in-buffer))   ; before keyword lines go
+      (setq sections (nvemacs--org-sections))
       (let ((scan (nvemacs--org-scan)))
         (setq in-file-title (plist-get scan :title)
               created (plist-get scan :date)
@@ -1052,6 +1108,7 @@ The buffer is modified."
                                           (plist-get scan :comments))))))
      ((equal ext "md")
       (let ((fm (nvemacs--md-front-matter)))
+        (setq sections (nvemacs--md-sections fm))   ; before the front matter goes
         (when fm
           (setq tags (nvemacs--md-tags-in-buffer))
           (let ((scan (nvemacs--md-scan fm)))
@@ -1104,7 +1161,8 @@ The buffer is modified."
         (list title (nvemacs--fold (car (nvemacs--match-title title))) text
               (and (string-match-p nvemacs--cjk-regexp text) t)
               (nvemacs--tags-clean tags) preview
-              (and created (nvemacs--date-moment created)) created fields problems)))))
+              (and created (nvemacs--date-moment created)) created fields problems
+              sections)))))
 
 (defvar nvemacs--rowid-units-per-second 1
   "Resolution of rowid = modification time.
@@ -1248,6 +1306,11 @@ Without it there is no index, and nvEmacs cannot run."
                     "CREATE TABLE IF NOT EXISTS fields (id INTEGER, key TEXT, fkey TEXT, value TEXT, folded TEXT, kind TEXT, pos INTEGER)")
     (sqlite-execute nvemacs--db "CREATE INDEX IF NOT EXISTS fields_fkey ON fields(fkey)")
     (sqlite-execute nvemacs--db "CREATE INDEX IF NOT EXISTS fields_id ON fields(id)")
+    ;; Sections: a note's headings, TEXT as written (trimmed), FOLDED for
+    ;; search, POS where the line starts.
+    (sqlite-execute nvemacs--db
+                    "CREATE TABLE IF NOT EXISTS sections (id INTEGER, text TEXT, folded TEXT, pos INTEGER)")
+    (sqlite-execute nvemacs--db "CREATE INDEX IF NOT EXISTS sections_id ON sections(id)")
     (sqlite-execute nvemacs--db
                     "CREATE TABLE IF NOT EXISTS problems (id INTEGER, kind TEXT, line INTEGER, detail TEXT)")
     (sqlite-execute nvemacs--db "CREATE INDEX IF NOT EXISTS problems_id ON problems(id)")
@@ -1274,6 +1337,7 @@ A notelist or cache drawn for an older generation is stale."
   (sqlite-execute db "DELETE FROM tags WHERE id = ?" (list id))
   (sqlite-execute db "DELETE FROM fields WHERE id = ?" (list id))
   (sqlite-execute db "DELETE FROM problems WHERE id = ?" (list id))
+  (sqlite-execute db "DELETE FROM sections WHERE id = ?" (list id))
   (sqlite-execute db "DELETE FROM meta WHERE id = ?" (list id)))
 
 ;; Raw bytes left by decoding invalid UTF-8 (Emacs keeps them as the
@@ -1333,6 +1397,21 @@ header has a dozen keys, and one of each per note would slow a rebuild."
                                  (mapconcat (lambda (_) "(?,?,?,?,?,?,?)") fields ","))
                       args))))
 
+(defun nvemacs--insert-sections (db id sections)
+  "Store SECTIONS, ((TEXT . POS) ...), of note ID in DB.
+They are folded in one pass, as fields are (`nvemacs--insert-fields'),
+and written 500 to a statement, well inside SQLite's limit on values."
+  (when sections
+    (let ((folded (split-string (nvemacs--fold (mapconcat #'car sections "\n")) "\n")))
+      (while sections
+        (let ((chunk (seq-take sections 500)) (args nil))
+          (setq sections (nthcdr 500 sections))
+          (dolist (sc chunk)
+            (setq args (nconc args (list id (car sc) (pop folded) (cdr sc)))))
+          (sqlite-execute db (concat "INSERT INTO sections VALUES "
+                                     (mapconcat (lambda (_) "(?,?,?,?)") chunk ","))
+                          args))))))
+
 (defun nvemacs--insert-note (db path attrs rec)
   "Insert record REC of PATH (file ATTRS) into DB under rowid = mtime.
 Every note gets an Added date (`nvemacs--added-date').  Its Created date
@@ -1342,7 +1421,7 @@ collation."
   (let ((id (nvemacs--mtime-us attrs)))
     (while (sqlite-select db "SELECT 1 FROM meta WHERE id = ?" (list id))
       (setq id (1+ id)))                          ; collision: nudge by 1
-    (pcase-let* ((`(,title ,ftitle ,ftext ,other ,tags ,preview ,declared ,parts ,fields ,problems) rec)
+    (pcase-let* ((`(,title ,ftitle ,ftext ,other ,tags ,preview ,declared ,parts ,fields ,problems ,sections) rec)
                  (added (nvemacs--added-date path attrs))
                  (folded (mapcar (lambda (tk) (nvemacs--fold (car tk))) tags)))
       (sqlite-execute db "INSERT INTO meta VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
@@ -1356,6 +1435,7 @@ collation."
                do (sqlite-execute db "INSERT INTO tags VALUES (?,?,?,?)"
                                   (list id (car tk) f (symbol-name (cdr tk)))))
       (nvemacs--insert-fields db id fields)
+      (nvemacs--insert-sections db id sections)
       (nvemacs--dir-note-added db path)
       (dolist (pb problems)
         (sqlite-execute db "INSERT INTO problems VALUES (?,?,?,?)"
@@ -1596,7 +1676,7 @@ Signals `nvemacs-skip' before writing anything."
 
 ;;;; Index version
 
-(defconst nvemacs--index-version 9
+(defconst nvemacs--index-version 10
   "Format version of the index.
 Bump it whenever the schema, folding, import filters or rowid unit
 change: `nvemacs' rebuilds an index with another version, because a
@@ -1613,7 +1693,8 @@ stale one gives wrong results without any error.
 8 = meta.added, and the sort keys meta.title_key and meta.tags_key;
 9 = meta.cwall and meta.coff, the Created date as written; the fields and
     problems tables; whitespace runs in the body indexed as one space;
-    keys and comments out of the body.")
+    keys and comments out of the body;
+10 = the sections table: Org and Markdown headings, for `section:'.")
 
 (defun nvemacs--index-current-p ()
   "Non-nil if the index was built with `nvemacs--index-version'."
@@ -2433,6 +2514,22 @@ where it is not, the mark turns back into the word."
   "Return TEXT with the operator marks turned back into the words or, and."
   (string-replace nvemacs--and-mark "and" (string-replace nvemacs--or-mark "or" text)))
 
+(defconst nvemacs--group-prefixes
+  '("tag" "key" "meta" "dir" "section" "created" "date" "added" "modified")
+  "The search prefixes that take a group, as in meta:(blue whale).
+A group is about one item of its prefix: one value, one tag, one key
+name, one heading, or the note's directory or date.")
+
+(defun nvemacs--group-prefix (tok)
+  "Return (NAME . NEG) if TOK is a prefix that takes a group, else nil.
+TOK is a token's characters in reverse, such as those of meta: or
+-meta:.  NAME is the prefix as typed, such as \"date\"."
+  (let ((text (apply #'string (reverse tok))))
+    (when (string-match "\\`\\(-?\\)\\([a-z]+\\):\\'" text)
+      (let ((name (match-string 2 text)))
+        (when (member name nvemacs--group-prefixes)
+          (cons name (equal (match-string 1 text) "-")))))))
+
 (defun nvemacs--query-tokens (query &optional plain)
   "Fold QUERY and split it into tokens.
 With PLAIN, every token is a word: parentheses and OR are text.
@@ -2448,7 +2545,11 @@ symbol `open', and after a lone `-' it is `neg-open'.  `)' is `close'
 when a group is open and only more `)' follow it in the token; any
 other parenthesis is text, so f(x) and :) stay words, and (f(x)) is
 the word f(x) in a group.  In a group, a capital OR is `or' and a
-capital AND is `and'.  An unclosed group runs to the end."
+capital AND is `and'.  An unclosed group runs to the end.
+
+`(' right after a prefix that takes a group (`nvemacs--group-prefixes'),
+as in meta:( or -meta:(, is (prefix-open NAME NEG): the group is about
+one item of that prefix, such as one value."
   (let* ((s (nvemacs--fold (if plain query (nvemacs--mark-operators query))))
          (n (length s)) (i 0)
          (tok nil) (at nil) (in nil) (out nil) (depth 0) (inner 0))
@@ -2475,6 +2576,10 @@ capital AND is `and'.  An unclosed group runs to the end."
            ((and (eq c ?\() (or (null tok) (equal tok '(?-))))
             (push (if tok 'neg-open 'open) out)
             (setq tok nil depth (1+ depth)))
+           ((and (eq c ?\() (nvemacs--group-prefix tok))
+            (let ((g (nvemacs--group-prefix tok)))
+              (push (list 'prefix-open (car g) (cdr g)) out))
+            (setq tok nil at nil depth (1+ depth)))
            ((eq c ?\() (push c tok) (cl-incf inner))
            ((and (eq c ?\)) (> inner 0)) (push c tok) (cl-decf inner))
            ((and (eq c ?\)) (> depth 0)
@@ -2679,7 +2784,8 @@ number with no unit takes A's precision: years, months or days."
   "Return the filter for prefix KIND and value V, or nil while V is empty.
 A tag is a string.  Any other filter is (KIND TEXT A B): TEXT as typed;
 A and B the value or the two ends of a date range.  (bad TEXT) is a
-date that cannot be read."
+date that cannot be read.  A section is (section TEXT NODE), NODE a word
+or a group of words that must all be in one heading."
   (let ((text (format "%s:%s" kind v)))
     (pcase kind
       ('tag
@@ -2689,6 +2795,7 @@ date that cannot be read."
                   "\\`_+" "" (nvemacs--underscore v nvemacs--tag-chars))))
          (when (string-match-p "[^_]" tg) (nvemacs--fold tg))))
       ((or 'key 'meta 'dir) (unless (string-empty-p v) (list kind text v)))
+      ('section (unless (string-empty-p v) (list kind text (list 'word v nil))))
       (_ (unless (string-empty-p v)
            (let ((r (nvemacs--date-range v)))
              (if r (list kind text (car r) (cdr r)) (list 'bad text))))))))
@@ -2712,7 +2819,7 @@ date that cannot be read."
 `nvemacs--query-item') and (not NODE) leaves either out.  nil is a
 token still being typed: a bare prefix or a lone `-'."
   (let ((tok (car tk)) (at (cdr tk)))
-    (if (and (string-match "\\`\\(-?\\)\\(tag\\|key\\|meta\\|dir\\|created\\|date\\|added\\|modified\\):\\(.*\\)\\'" tok)
+    (if (and (string-match "\\`\\(-?\\)\\(tag\\|key\\|meta\\|dir\\|section\\|created\\|date\\|added\\|modified\\):\\(.*\\)\\'" tok)
              (or (null at) (>= at (1+ (match-end 2)))))
         (let* ((neg (equal (match-string 1 tok) "-"))
                (name (match-string 2 tok))
@@ -2738,6 +2845,42 @@ token still being typed: a bare prefix or a lone `-'."
         (list 'not (list 'word (substring tok 1) (and at t))))
        (t (list 'word tok nil))))))
 
+(defun nvemacs--node-map-words (node f)
+  "Return NODE with each word replaced by (F TEXT); nil results are dropped."
+  (pcase node
+    (`(word ,w . ,_) (funcall f w))
+    (`(,op . ,kids)
+     (nvemacs--node-simplify
+      (cons op (delq nil (mapcar (lambda (k) (nvemacs--node-map-words k f)) kids)))))))
+
+(defun nvemacs--prefix-group-item (name node)
+  "Return the filter for prefix NAME followed by a group, NODE, or nil.
+NODE is a word or an `and' or `or' group of words, all about one item:
+- section: and the row kinds, (pgroup TEXT KIND NODE) for tag:, key: and
+  meta:, are checked on one heading, tag, key name or value;
+- dir: and the dates, of which a note has one, are a group of filters,
+  (group TEXT NODE), so dir:(a b) is dir:a dir:b.
+TEXT is the group as it could be typed.  A tag word is normalized as
+`nvemacs--query-item' does it; nil when none is left."
+  (let* ((kind (if (equal name "date") 'created (intern name)))
+         (text (format "%s:%s" name (nvemacs--node-text node))))
+    (pcase kind
+      ('section (list 'section text node))
+      ((or 'key 'meta) (list 'pgroup text kind node))
+      ('tag (let ((n (nvemacs--node-map-words
+                      node (lambda (w) (let ((v (nvemacs--query-item 'tag w)))
+                                         (and v (list 'word v nil)))))))
+              (and n (list 'pgroup text 'tag n))))
+      (_ (let ((n (nvemacs--node-map-words
+                   node (lambda (w)
+                          (let ((it (nvemacs--query-item kind w)))
+                            (when (consp it)
+                              (setq it (cons (car it) (cons (format "%s:%s" name w) (cddr it))))
+                              (when (and (eq (car it) 'bad) (not nvemacs--query-bad))
+                                (setq nvemacs--query-bad (nth 1 it))))
+                            (and it (list 'filter it)))))))
+           (and n (list 'group text n)))))))
+
 (defun nvemacs--query-tree (tokens)
   "Read TOKENS (see `nvemacs--query-tokens') as (and NODE ...).
 A group is all OR or all AND: one with both is rejected, as is a minus
@@ -2757,6 +2900,8 @@ in `nvemacs--query-syntax'."
                    ('and (note :warning 'and-word) (push (list 'word "and" nil) seg))
                    ((or 'open 'neg-open)
                     (let ((g (read-group (eq tk 'neg-open)))) (when g (push g seg))))
+                   (`(prefix-open ,name ,neg)
+                    (let ((g (read-prefix-group name neg))) (when g (push g seg))))
                    (_ (let ((nd (nvemacs--token-node tk)))
                         (if nd (push nd seg) (note :bare (car tk))))))))
              (ignore in-group)
@@ -2770,7 +2915,43 @@ in `nvemacs--query-syntax'."
                (when (and (cdr segs) (cl-some #'cdr segs)) (note :rejected 'mixed))
                (when (and neg (null (cdr segs)) (cdr (car segs))) (note :rejected 'unclear))
                (let ((node (if (cdr segs) (cons 'or (mapcar #'car segs)) (cons 'and (car segs)))))
-                 (if neg (list 'not node) node)))))))
+                 (if neg (list 'not node) node))))))
+         (read-prefix-group (name neg)
+           ;; The words of a group after a prefix, all about one item.
+           ;; Minus signs and inner groups are refused: each could be
+           ;; read two ways, as with OR and AND in one group.
+           (setq syntax (plist-put syntax :grouped t))
+           (let ((segs nil) (seg nil) (done nil))
+             (while (and tokens (not done))
+               (let ((tk (pop tokens)))
+                 (pcase tk
+                   ('close (setq done t))
+                   ('or (push (nreverse seg) segs) (setq seg nil))
+                   ('and (note :warning 'and-word) (push (list 'word "and" nil) seg))
+                   ((or 'open 'neg-open `(prefix-open . ,_))
+                    (note :rejected 'prefix-group)
+                    (read-prefix-group name nil))      ; read past it
+                   (`(,text . ,at)
+                    (cond ((equal text "-") (note :bare text))
+                          ((and (string-prefix-p "-" text) (not (eql at 0))
+                                (or (eql at 1) (string-match-p "\\`-[[:alnum:]]" text)))
+                           (note :rejected 'prefix-group))
+                          (t (push (list 'word text nil) seg)))))))
+             (let ((segs (delq nil (nreverse (cons (nreverse seg) segs)))))
+               (cond
+                ((null segs) (note :empty t) nil)
+                (t
+                 (when (and (cdr segs) (cl-some #'cdr segs)) (note :rejected 'mixed))
+                 (let* ((node (nvemacs--node-simplify
+                               (if (cdr segs) (cons 'or (mapcar #'car segs)) (cons 'and (car segs)))))
+                        (item (nvemacs--prefix-group-item name node)))
+                   ;; tag: and key: match the start of a name, so all the
+                   ;; words in one name seldom match: it runs, and says so.
+                   (when (and (eq (car node) 'and) (member name '("tag" "key")))
+                     (note :warning (if (equal name "tag") 'tag-and 'key-and)))
+                   (when item
+                     (let ((f (list 'filter item)))
+                       (if neg (list 'not f) f))))))))))
       (let ((top (cons 'and (apply #'append (read-items nil)))))
         (setq nvemacs--query-syntax syntax)
         top))))
@@ -2966,6 +3147,23 @@ Each matching directory is a range of paths, which covers its subdirectories."
       (cons (mapconcat (lambda (_) "(path >= ? AND path <= ?)") top " OR ")
             (mapcan (lambda (f) (list f (concat f (string #x10FFFF)))) (nreverse top))))))
 
+(defun nvemacs--row-node-sql (kind node)
+  "Return (CONDITION . ARGS) on one row of prefix KIND's table for NODE.
+NODE is a word, or an `and' or `or' group of words, all about that one
+row: a heading or a value holds each word, a tag or key name starts
+with it.  Words and text are folded, so `instr' is an exact match."
+  (pcase node
+    (`(word ,w . ,_)
+     (pcase kind
+       ('tag (cons "substr(folded, 1, ?) = ?" (list (length w) w)))
+       ;; The highest character ends every name starting with W.
+       ('key (cons "(fkey >= ? AND fkey <= ?)" (list w (concat w (string #x10FFFF)))))
+       (_ (cons "instr(folded, ?) > 0" (list w)))))
+    (`(,op . ,kids)
+     (let ((parts (mapcar (lambda (k) (nvemacs--row-node-sql kind k)) kids)))
+       (cons (concat "(" (mapconcat #'car parts (if (eq op 'or) " OR " " AND ")) ")")
+             (mapcan (lambda (p) (copy-sequence (cdr p))) parts))))))
+
 (defun nvemacs--filter-parts (item)
   "Return (TABLE COLUMNS CONDITION . ARGS) for filter ITEM, not a tag."
   (pcase item
@@ -2976,6 +3174,13 @@ Each matching directory is a range of paths, which covers its subdirectories."
      ;; The highest character ends every name starting with V.
      `("fields" "fkey" "fkey >= ? AND fkey <= ?" ,v ,(concat v (string #x10FFFF))))
     (`(meta ,_ ,v) `("fields" "folded" "instr(folded, ?) > 0" ,v))
+    (`(section ,_ ,node)
+     (let ((c (nvemacs--row-node-sql 'section node)))
+       `("sections" "folded" ,(car c) ,@(cdr c))))
+    (`(pgroup ,_ ,kind ,node)
+     (let ((c (nvemacs--row-node-sql kind node)))
+       `(,(if (eq kind 'tag) "tags" "fields") ,(if (eq kind 'key) "fkey" "folded")
+         ,(car c) ,@(cdr c))))
     (`(,kind ,_ ,lo ,hi)
      (let ((mlo (if lo (nvemacs--date-moment (cons lo nil)) nvemacs--date-min))
            (mhi (if hi (nvemacs--date-moment (cons hi nil)) nvemacs--date-max))
@@ -4513,10 +4718,18 @@ KIND is a `nvemacs--query-syntax' value, `empty' or `no-note'.  The
 messages do not quote the search, which can be longer than the echo
 area; they state the rule, and every one points to USAGE.org, where
 `nvemacs-usage' then opens."
-  (setq nvemacs--usage-section "Boolean search")
+  (setq nvemacs--usage-section (if (memq kind '(prefix-group tag-and key-and))
+                                    "Groups after a prefix"
+                                  "Boolean search"))
   (let ((message-log-max nil))         ; the echo area only
     (message "%s"
              (pcase kind
+               ('prefix-group
+                "A group after a prefix holds words, phrases and OR, without a minus or another group, as in meta:(blue whale).  See \"Groups after a prefix\" in USAGE.org (M-x nvemacs-usage).")
+               ('tag-and
+                "tag:(a b) finds one tag that starts with every word, so it seldom matches.  For both tags use tag:a tag:b, for either tag:(a OR b).  See \"Groups after a prefix\" in USAGE.org (M-x nvemacs-usage).")
+               ('key-and
+                "key:(a b) finds one key whose name starts with every word, so it seldom matches.  For both keys use key:a key:b, for either key:(a OR b).  See \"Groups after a prefix\" in USAGE.org (M-x nvemacs-usage).")
                ((or 'mixed 'unclear)
                 (format "OR and AND in one group need explicit groups, as in (a (b OR c) -d).  %s."
                         nvemacs--usage-pointer))
@@ -4535,7 +4748,7 @@ area; they state the rule, and every one points to USAGE.org, where
                         nvemacs--usage-pointer))))))
 
 (defconst nvemacs--prefix-examples
-  '(("tag" . "tag:work") ("key" . "key:title") ("meta" . "meta:author")
+  '(("tag" . "tag:work") ("key" . "key:title") ("meta" . "meta:author") ("section" . "section:insert")
     ("dir" . "dir:work") ("created" . "created:2026-11") ("date" . "date:2026-11")
     ("added" . "added:2026-11") ("modified" . "modified:2026-11"))
   "A value for each search prefix, for the message of a bare one.")
@@ -5446,6 +5659,10 @@ are not known to be safe (see `enable-local-variables')."
   "The header line of a note in nvEmacs's docs directory.
 Emacs's own \"Buffer is read-only\" does not say why.")
 
+(defconst nvemacs--readme-header
+  " nvEmacs README · read-only: an upgrade replaces this file"
+  "The header line of the README.org installed with nvEmacs.")
+
 (defun nvemacs--visit (path &optional preview)
   "Return a buffer visiting PATH, marked as owned if nvEmacs created it.
 Only an owned buffer has its edits held in a temp file and re-indexes
@@ -5464,13 +5681,235 @@ variables; the others wait until the cursor enters the note."
     (with-current-buffer buf
       (unless existing (setq nvemacs--owned t))
       (when nvemacs--owned (nvemacs--note-attach))
-      (when (nvemacs--docs-path-p path)
-        (setq buffer-read-only t header-line-format nvemacs--docs-header))
+      (cond ((nvemacs--docs-path-p path)
+             (setq buffer-read-only t header-line-format nvemacs--docs-header))
+            ((nvemacs--readme-path-p path)
+             (setq buffer-read-only t header-line-format nvemacs--readme-header)))
       (when hold
         (setq nvemacs--locals-held t)
         (add-hook 'post-command-hook #'nvemacs--locals-release nil t))
       (nvemacs-note-mode 1))
     buf))
+
+;;;; Sections: a note opened at the headings a search matched
+;;
+;; A note found by section: opens at the first matching heading, centered,
+;; with every matching heading highlighted and a header line that counts
+;; them, because a highlight below the fold is easy to miss.  A note found
+;; by key: or meta: opens the same way at its matching key lines, and with
+;; both, headings and key lines are one list.  M-g n and M-g p, Emacs's
+;; keys for the next match, step through them.  Nothing is written to the
+;; file: the highlights are overlays, and they stay while the user types,
+;; until the note is no longer shown.
+
+(defface nvemacs-section-match '((t :inherit lazy-highlight))
+  "Face of the lines a section:, key: or meta: search matched.
+They are the headings and key lines of the note the search opened.")
+
+(defvar-local nvemacs--section-state nil
+  "The headings and key lines a search matched in this note, or nil.
+A plist: :query, the search; :text, its section:, key: and meta: parts
+as typed; :noun, \"section\" or \"line\", what the header line counts;
+:markers, the matching lines in order; :index, the one gone to last;
+:overlays, the highlights; :header, the header line before them; :next,
+\(VALUE) when `next-error-function' was local before them.")
+
+(defun nvemacs--section-filters (query)
+  "Return the filters that place a note QUERY finds, in order.
+They are its section:, key: and meta: filters.  Those under a minus are
+left out: they match notes by what they lack.  The parse state of the
+search being shown is left as it was."
+  (let ((nvemacs--query-syntax nil) (nvemacs--query-bad nil) (out nil))
+    (cl-labels ((walk (nd)
+                  (pcase nd
+                    (`(filter ,(or `(section . ,_) `(key . ,_) `(meta . ,_)
+                                   `(pgroup ,_ ,(or 'key 'meta) . ,_)))
+                     (push (cadr nd) out))
+                    (`(,(or 'and 'or) . ,kids) (mapc #'walk kids)))))
+      (walk (nvemacs--query-tree (nvemacs--query-tokens query))))
+    (nreverse out)))
+
+(defun nvemacs--node-words-match-p (node f)
+  "Non-nil if every word of `and' NODE, or any of `or' NODE, satisfies F.
+F is called with a word's folded text."
+  (pcase node
+    (`(word ,w . ,_) (funcall f w))
+    (`(and . ,kids) (cl-every (lambda (k) (nvemacs--node-words-match-p k f)) kids))
+    (`(or . ,kids) (cl-some (lambda (k) (nvemacs--node-words-match-p k f)) kids))))
+
+(defun nvemacs--section-node-match-p (node folded)
+  "Non-nil if FOLDED, a heading's folded text, matches section NODE."
+  (nvemacs--node-words-match-p node (lambda (w) (string-search w folded))))
+
+(defun nvemacs--field-match-p (item fkey fval)
+  "Non-nil if filter ITEM matches a field with folded key FKEY and value FVAL.
+FKEY is nil for a header comment.  key: matches the start of a key's
+name and meta: its value, as the search does (`nvemacs--filter-parts')."
+  (let ((key-p (lambda (w) (and fkey (string-prefix-p w fkey))))
+        (val-p (lambda (w) (string-search w fval))))
+    (pcase item
+      (`(key ,_ ,v) (funcall key-p v))
+      (`(meta ,_ ,v) (funcall val-p v))
+      (`(pgroup ,_ key ,node) (nvemacs--node-words-match-p node key-p))
+      (`(pgroup ,_ meta ,node) (nvemacs--node-words-match-p node val-p)))))
+
+(defun nvemacs--buffer-fields ()
+  "Return the keys and header comments of the note in the current buffer.
+They are as `nvemacs--org-scan' gives them, ((KEY VALUE KIND POS) ...),
+read from the buffer as now edited.  A JSON key has no POS."
+  (save-restriction
+    (widen)
+    (pcase (downcase (or (file-name-extension (or buffer-file-name "")) ""))
+      ("org" (plist-get (nvemacs--org-scan) :fields))
+      ("md" (let ((fm (nvemacs--md-front-matter)))
+              (and fm (plist-get (nvemacs--md-scan fm) :fields)))))))
+
+(defun nvemacs--section-hits (filters)
+  "Return where the current buffer's lines that match FILTERS start.
+FILTERS are from `nvemacs--section-filters'.  A heading matches a
+section: filter, and a key line a key: or meta: one.  The result is in
+file order, each line once: a list on one line has a value per item."
+  (let* ((sec-f (seq-filter (lambda (it) (eq (car it) 'section)) filters))
+         (field-f (seq-remove (lambda (it) (eq (car it) 'section)) filters))
+         (secs (and sec-f (nvemacs--buffer-sections)))
+         (sfolded (and secs (split-string (nvemacs--fold (mapconcat #'car secs "\n")) "\n")))
+         (fields (and field-f (seq-filter (lambda (f) (nth 3 f)) (nvemacs--buffer-fields))))
+         (clean (lambda (s) (subst-char-in-string ?\n ?\s (or s ""))))
+         (ffolded (and fields
+                       (split-string (nvemacs--fold
+                                      (mapconcat (lambda (f) (concat (funcall clean (car f)) "\n"
+                                                                     (funcall clean (nth 1 f))))
+                                                 fields "\n"))
+                                     "\n")))
+         (out nil))
+    (cl-loop for sc in secs for f in sfolded
+             when (cl-some (lambda (it) (nvemacs--section-node-match-p (nth 2 it) f)) sec-f)
+             do (push (cdr sc) out))
+    (dolist (f fields)
+      (let ((fkey (pop ffolded)) (fval (pop ffolded)))
+        (when (cl-some (lambda (it) (nvemacs--field-match-p it (and (car f) fkey) fval)) field-f)
+          (push (nth 3 f) out))))
+    (sort (delete-dups out) #'<)))
+
+(defun nvemacs--buffer-sections ()
+  "Return the headings of the note in the current buffer, as now edited.
+The result is as `nvemacs--org-sections' gives it.  Only Org and
+Markdown notes have headings."
+  (save-restriction
+    (widen)
+    (pcase (downcase (or (file-name-extension (or buffer-file-name "")) ""))
+      ("org" (nvemacs--org-sections))
+      ("md" (nvemacs--md-sections (nvemacs--md-front-matter))))))
+
+(defun nvemacs--section-query ()
+  "Return the search the notelist was drawn for, or nil."
+  (let ((b (get-buffer nvemacs--buffer-name)))
+    (and b (buffer-local-value 'nvemacs--list-text b))))
+
+(defun nvemacs--org-reveal (detail)
+  "In an Org buffer, unfold around point as DETAIL says.
+DETAIL is a value of `org-fold-show-context-detail', such as `ancestors'."
+  (when (and (derived-mode-p 'org-mode) (fboundp 'org-fold-show-set-visibility))
+    (org-fold-show-set-visibility detail)))
+
+(defun nvemacs--section-header ()
+  "Return the header line that counts the current buffer's matching headings."
+  (let* ((st nvemacs--section-state)
+         (n (length (plist-get st :markers)))
+         (noun (plist-get st :noun))
+         (part (if (= n 1)
+                   (format "1 %s matches %s" noun (plist-get st :text))
+                 (format "%d %ss match %s · %d of %d · M-g n next, M-g p previous"
+                         n noun (plist-get st :text) (1+ (plist-get st :index)) n)))
+         (before (plist-get st :header)))
+    (if (and (stringp before) (not (string-empty-p before)))
+        (concat before " · " part)
+      (concat " nvEmacs: " part))))
+
+(defun nvemacs--section-go (i window)
+  "Go to matching heading I of the current buffer, centered in WINDOW.
+WINDOW shows the buffer, or is nil."
+  (let ((m (nth i (plist-get nvemacs--section-state :markers))))
+    (setq nvemacs--section-state (plist-put nvemacs--section-state :index i))
+    (goto-char m)
+    (nvemacs--org-reveal 'local)
+    (setq header-line-format (nvemacs--section-header))
+    (when (window-live-p window)
+      (set-window-point window m)
+      (with-selected-window window (goto-char m) (recenter)))))
+
+(defun nvemacs--section-clear ()
+  "Take the section highlights and header line out of the current buffer.
+Its own header line and `next-error-function' come back."
+  (let ((st nvemacs--section-state))
+    (when st
+      (mapc #'delete-overlay (plist-get st :overlays))
+      (dolist (m (plist-get st :markers)) (set-marker m nil))
+      (setq header-line-format (plist-get st :header))
+      (if (plist-get st :next)
+          (setq-local next-error-function (car (plist-get st :next)))
+        (kill-local-variable 'next-error-function))
+      (when (eq next-error-last-buffer (current-buffer)) (setq next-error-last-buffer nil))
+      (setq nvemacs--section-state nil))))
+
+(defun nvemacs--section-show (buf window)
+  "Show in WINDOW, which shows BUF, the lines the notelist's search matched.
+They are headings for section: and key lines for key: and meta:.  The
+cursor goes to the first, centered.  Each is highlighted, and an Org note
+unfolds enough to show them.  Without one to match, nothing changes."
+  (let ((query (nvemacs--section-query)))
+    (with-current-buffer buf
+      (nvemacs--section-clear)
+      (let* ((filters (and query (nvemacs--section-filters query)))
+             (hits (and filters (nvemacs--section-hits filters))))
+        (when hits
+          (setq nvemacs--section-state
+                (list :query query
+                      :text (mapconcat #'nvemacs--filter-text filters " ")
+                      :noun (if (cl-every (lambda (it) (eq (car it) 'section)) filters)
+                                "section" "line")
+                      :markers (mapcar #'copy-marker hits)
+                      :index 0
+                      :header header-line-format
+                      :next (and (local-variable-p 'next-error-function) (list next-error-function))
+                      :overlays (mapcar (lambda (pos)
+                                          (let ((ov (make-overlay pos (save-excursion
+                                                                        (goto-char pos)
+                                                                        (line-end-position)))))
+                                            (overlay-put ov 'face 'nvemacs-section-match)
+                                            (overlay-put ov 'nvemacs-section t)
+                                            (overlay-put ov 'evaporate t)
+                                            ov))
+                                        hits)))
+          (setq-local next-error-function #'nvemacs--section-next-error)
+          (setq next-error-last-buffer buf)
+          (save-excursion
+            (dolist (pos hits) (goto-char pos) (nvemacs--org-reveal 'ancestors)))
+          (nvemacs--section-go 0 window))))))
+
+(defun nvemacs--section-refresh (buf window)
+  "Show BUF's matching headings in WINDOW again if the search has changed.
+The selected note can stay in the notecontent while the search changes."
+  (unless (equal (plist-get (buffer-local-value 'nvemacs--section-state buf) :query)
+                 (nvemacs--section-query))
+    (nvemacs--section-show buf window)))
+
+(defun nvemacs--section-next-error (n &optional reset)
+  "Go N matching lines on, or back when N is negative.
+RESET goes to the first.  This is `next-error-function' in a note that a
+section:, key: or meta: search opened."
+  (let* ((st nvemacs--section-state)
+         (len (length (plist-get st :markers)))
+         (i (if reset 0 (+ (or (plist-get st :index) 0) n)))
+         (back (< n 0)))
+    (unless (< -1 i len)
+      (nvemacs--command-error
+       (if back 'previous-error 'next-error)
+       (format "requires another %s that matches %s, and this is the %s"
+               (if (equal (plist-get st :noun) "line") "line" "heading")
+               (or (plist-get st :text) "section:") (if back "first" "last"))
+       (format "Use %s to go %s" (if back "M-g n" "M-g p") (if back "forward" "back"))))
+    (nvemacs--section-go i (get-buffer-window nil t))))
 
 (defun nvemacs--sweep ()
   "Kill the hidden, unmodified note buffers nvEmacs created.
@@ -5481,6 +5920,9 @@ so its undo survives moving between notes; a new note back as it
 started goes (it is not kept)."
   (let ((nvemacs--sweeping t))
     (dolist (b (buffer-list))
+      ;; Section highlights last while the note is shown.
+      (when (and (buffer-local-value 'nvemacs--section-state b) (not (get-buffer-window b t)))
+        (with-current-buffer b (nvemacs--section-clear)))
       (when (and (buffer-local-value 'nvemacs--owned b)
                  (not (buffer-modified-p b))
                  (not (get-buffer-window b t))
@@ -5598,6 +6040,7 @@ replaces is closed if nvEmacs opened it and it is unmodified."
       (nvemacs--set-fparam 'nvemacs-homepage-up nil)
       (let ((buf (nvemacs--visit path (not select))))
         (set-window-buffer nw buf)
+        (nvemacs--section-show buf nw)
         (with-current-buffer nvemacs--buffer-name (setq nvemacs--previewed path))
         (when select (select-window nw))
         (nvemacs--sweep)))))
@@ -5624,8 +6067,10 @@ note is selected at start), and scrolling the notelist changes nothing."
       (let ((path (nvemacs--target-path)))
         ;; Compare with what the notecontent shows now, not with the last path
         ;; previewed: the sweep may have closed it.
-        (unless (or (null path) (eq (window-buffer nw) (find-buffer-visiting path)))
-          (nvemacs--show-in-notecontent path))))))
+        (cond ((null path))
+              ((eq (window-buffer nw) (find-buffer-visiting path))
+               (nvemacs--section-refresh (window-buffer nw) nw))
+              (t (nvemacs--show-in-notecontent path)))))))
 
 (defun nvemacs--schedule-preview ()
   "Preview the selected row in the notecontent after `nvemacs-preview-delay'."
@@ -5692,7 +6137,8 @@ nvEmacs turns the mode off in every buffer when it exits."
   :lighter " nv"
   (if nvemacs-note-mode
       (add-hook 'kill-buffer-hook #'nvemacs--note-killed nil t)
-    (remove-hook 'kill-buffer-hook #'nvemacs--note-killed t)))
+    (remove-hook 'kill-buffer-hook #'nvemacs--note-killed t)
+    (nvemacs--section-clear)))
 
 (defvar nvemacs--open-full-frame nil
   "Non-nil while `nvemacs-note-open-full-frame' runs: the note takes the frame.")
@@ -5754,6 +6200,7 @@ The note takes the frame in the list-only arrangement, and always for
       (nvemacs--set-fparam 'nvemacs-l1 (cons (current-window-configuration) buf))
       (delete-other-windows)
       (switch-to-buffer buf)
+      (nvemacs--section-show buf (selected-window))
       (when nvemacs--open-full-frame (nvemacs--say-how-to-return)))))
 
 (defun nvemacs--say-how-to-return ()
@@ -6046,6 +6493,36 @@ notes open read-only and no note is created, moved or renamed there."
     (and d path
          (string-prefix-p (file-name-as-directory (file-truename d))
                           (file-truename (expand-file-name path))))))
+
+(defconst nvemacs--manual-pages
+  '("acknowledgements" "commands" "guide" "install" "llm" "performance"
+    "settings" "templates" "usage")
+  "The pages of the manual in docs/, named as their placeholders name them.
+Each is the file docs/NAME.org, in capitals.")
+
+(defun nvemacs--manual-files ()
+  "Return the alist (PLACEHOLDER . PATH) of nvEmacs's manual.
+That is README.org and each page in docs/, where nvEmacs is installed,
+whether or not the file exists or the docs directory is watched."
+  (cons (cons "docs-readme" (abbreviate-file-name (expand-file-name "README.org" nvemacs--directory)))
+        (mapcar (lambda (page)
+                  (cons (concat "docs-" page)
+                        (abbreviate-file-name
+                         (expand-file-name (concat "docs/" (upcase page) ".org") nvemacs--directory))))
+                nvemacs--manual-pages)))
+
+(defun nvemacs--manual-path-p (path)
+  "Non-nil if PATH is a file of nvEmacs's manual, as `nvemacs--manual-files'."
+  (let ((true (file-truename (expand-file-name path))))
+    (cl-some (lambda (f) (string= true (file-truename (expand-file-name (cdr f)))))
+             (nvemacs--manual-files))))
+
+(defun nvemacs--readme-path-p (path)
+  "Non-nil if PATH is the README.org installed beside nvemacs.el.
+An upgrade replaces it, as it does the docs directory."
+  (and (equal (file-name-nondirectory path) "README.org")
+       (string= (file-truename (expand-file-name path))
+                (file-truename (expand-file-name "README.org" nvemacs--directory)))))
 
 (defun nvemacs--check-writable (command path)
   "Signal an error from COMMAND if note PATH is in the docs directory."
@@ -8902,18 +9379,33 @@ path with brackets is listed without a link."
           (md (format "[%s](<file:%s>)" label path))
           (t (format "[[file:%s][%s]]" path label)))))
 
+(defun nvemacs--docs-prefix ()
+  "Return the docs directory as indexed paths begin with it, or nil.
+A note whose path starts with this is a page of the manual, not the user's."
+  (let ((docs (nvemacs--docs-directory)))
+    (and docs (file-name-as-directory (file-truename docs)))))
+
 (defun nvemacs--homepage-recent (md)
-  "Return the recently edited notes as a list, newest first, in Markdown if MD."
-  (mapconcat
-   (lambda (r)
-     (pcase-let ((`(,path ,title ,mtime) r))
-       (format "- %s (%s)"
-               (nvemacs--homepage-link
-                path (if (string-empty-p (or title "")) (file-name-base path) title) md)
-               (format-time-string "%F" mtime))))
-   (sqlite-select (nvemacs--db) "SELECT path, title, mtime FROM meta ORDER BY id DESC LIMIT ?"
-                  (list nvemacs--homepage-recent-notes))
-   "\n"))
+  "Return the recently edited notes as a list, newest first, in Markdown if MD.
+Only the user's own notes: the docs pages are left out.  With none, a
+line says so."
+  (let* ((docs (nvemacs--docs-prefix))
+         (rows (sqlite-select (nvemacs--db)
+                              (concat "SELECT path, title, mtime FROM meta"
+                                      (and docs " WHERE substr(path, 1, ?) <> ?")
+                                      " ORDER BY id DESC LIMIT ?")
+                              `(,@(and docs (list (length docs) docs))
+                                ,nvemacs--homepage-recent-notes))))
+    (if (null rows)
+        "- No notes of your own yet"
+      (mapconcat
+       (lambda (r)
+         (pcase-let ((`(,path ,title ,mtime) r))
+           (format "- %s (%s)"
+                   (nvemacs--homepage-link
+                    path (if (string-empty-p (or title "")) (file-name-base path) title) md)
+                   (format-time-string "%F" mtime))))
+       rows "\n"))))
 
 (defun nvemacs--homepage-table (header rows md)
   "Return a table of HEADER and ROWS, lists of strings, in Markdown if MD."
@@ -9062,7 +9554,8 @@ directory for new notes and the read-only docs directory."
                                (nvemacs--homepage-code (nvemacs--history-file) md)
                              "none"))
       ("recent" . ,(nvemacs--homepage-recent md))
-      ("commands" . ,(nvemacs--homepage-commands md)))))
+      ("commands" . ,(nvemacs--homepage-commands md))
+      ,@(nvemacs--manual-files))))
 
 (defun nvemacs--homepage-made-by (template)
   "Return what state.eld records of a page this nvEmacs makes from TEMPLATE."
@@ -9116,6 +9609,42 @@ than the saved page."
         (let ((coding-system-for-read 'utf-8)) (insert-file-contents file))
         (buffer-string)))))
 
+(defun nvemacs--own-note-count ()
+  "Return the number of indexed notes outside nvEmacs's docs directory."
+  (let ((d (nvemacs--docs-prefix)))
+    (if (null d)
+        (nvemacs--note-count)
+      (or (caar (sqlite-select (nvemacs--db)
+                               "SELECT count(*) FROM meta WHERE substr(path, 1, ?) <> ?"
+                               (list (length d) d)))
+          0))))
+
+(defun nvemacs--getting-started-p ()
+  "Non-nil while the home page shows a new user \"Getting started\".
+That is until there are notes of the user's own, outside the docs
+directory, and a directory of theirs exists to write in."
+  (or (zerop (nvemacs--own-note-count))
+      (not (cl-some (lambda (d) (file-directory-p (expand-file-name d)))
+                    (nvemacs--writable-directories)))))
+
+(defun nvemacs--getting-started (md)
+  "Return the lines of \"Getting started\", in Markdown if MD.
+Choosing where new notes go needs two directories to choose from, and a
+key to return is suggested only while none is bound globally."
+  (let ((manual (nvemacs--manual-files)))
+    (delq nil
+          (list "Choose your notes directories: M-x nvemacs-index-directory-add"
+                (when (cdr (nvemacs--writable-directories))
+                  "Choose where new notes are saved: M-x nvemacs-index-directory-new-notes")
+                (unless (cl-remove-if (lambda (k) (memq (aref k 0) '(menu-bar tool-bar)))
+                                      (where-is-internal 'nvemacs-searchbar-return
+                                                         (list (current-global-map))))
+                  (concat "Set up a key, such as F8, to return here from anywhere: "
+                          "see section \"Install nvEmacs\" in "
+                          (nvemacs--homepage-link (cdr (assoc "docs-install" manual)) "INSTALL.org" md)))
+                (concat "Take a quick tour: see "
+                        (nvemacs--homepage-link (cdr (assoc "docs-guide" manual)) "GUIDE.org" md))))))
+
 (defun nvemacs--homepage-live ()
   "Return the part of the page that must be current, shown above the file.
 A crash skips the exit write, so none of this can be stored in it."
@@ -9154,9 +9683,10 @@ A crash skips the exit write, so none of this can be stored in it."
                            ": M-x nvemacs-report-index"))))))
     (concat
      (when (and (not unknown)            ; adding a directory would be refused
-                (or (null (nvemacs--writable-directories)) (zerop (nvemacs--note-count))))
+                (nvemacs--getting-started-p))
        (concat h "Getting started\n\n"
-               "- Choose your notes directories: M-x nvemacs-index-directory-add\n\n"))
+               (mapconcat (lambda (line) (concat "- " line "\n")) (nvemacs--getting-started md) "")
+               "\n"))
      (when attention
        (concat h "Needs attention\n\n"
                (mapconcat (lambda (a) (concat "- " a)) attention "\n") "\n\n"))
@@ -9170,11 +9700,18 @@ A crash skips the exit write, so none of this can be stored in it."
 
 (defun nvemacs--homepage-open-path (path)
   "Open note PATH from the home page.
-The page is a plain file, so a path outside the notes is refused."
+The page is a plain file, so a path outside the notes is refused.  The
+files of nvEmacs's manual open wherever they are, read-only."
   (cond
    ((nvemacs--malformed-path-p path) (nvemacs-index-malformed))
-   ((and (file-regular-p path) (nvemacs--watched-note-p path))
+   ((and (file-regular-p path)
+         (or (nvemacs--watched-note-p path) (nvemacs--manual-path-p path)))
     (nvemacs--open-path path))
+   ((nvemacs--manual-path-p path)
+    (nvemacs--command-message
+     'nvemacs-homepage-open-link
+     (format "requires %s, which is missing from nvEmacs's installation" (nvemacs--short-path path))
+     "Install nvEmacs again to restore it"))
    (t
     (nvemacs--command-message
      'nvemacs-homepage-open-link

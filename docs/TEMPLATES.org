@@ -17,10 +17,10 @@ into your new notes.  A template is an ordinary text file with
 /placeholders/, such as ={notes}= or ={title}=, which nvEmacs replaces with
 the real values.
 
-| Template      | Files                       | What it controls                                               |
-|---------------+-----------------------------+----------------------------------------------------------------|
-| The home page | =homepage.org= or =homepage.md= | What the Notecontent shows when nvEmacs starts                 |
-| Styles        | The files in =styles/=        | How a new note is named, where it goes and what it starts with |
+| Template      | Files                                          | What it controls                                               |
+|---------------+------------------------------------------------+----------------------------------------------------------------|
+| The home page | =homepage.org=, =homepage.md= or =homepage-full.org= | What the Notecontent shows when nvEmacs starts                 |
+| Styles        | The files in =styles/=                           | How a new note is named, where it goes and what it starts with |
 
 You don't need to change anything to use the templates that come with
 nvEmacs.  If you would like to, set up a directory for your own
@@ -113,6 +113,14 @@ your templates directory and add its name to your init file:
     (setq nvemacs-homepage-template "work.org")
 #+end_example
 
+Set =nvemacs-homepage-template=, not =nvemacs-homepage-file=.  The second
+one is where nvEmacs saves the finished page, and it overwrites that
+file.
+
+nvEmacs also comes with =homepage-full.org=, a longer page that uses
+every placeholder.  To see it, use "homepage-full.org" as the name.
+To change it, copy it into your templates directory first.
+
 If the file is somewhere else, use its full path instead.  Again, keep
 it out of your watched directories.
 
@@ -121,7 +129,10 @@ it out of your watched directories.
 #+end_example
 
 Whenever you change your init file, restart Emacs, and then use =M-x
-nvemacs-homepage-show= to see the result.
+nvemacs-homepage-show= to see the result.  If your init file installs
+nvEmacs with =use-package=, put these lines inside that block, after
+=:config=.  See section "How to change a setting" in [[file:SETTINGS.org][SETTINGS.org]] for
+additional details.
 
 *** Choose Org or Markdown
 
@@ -181,7 +192,7 @@ these at the top when they are needed, and keeps them up to date:
 
 | Section            | When you see it                                                             |
 |--------------------+-----------------------------------------------------------------------------|
-| Getting started    | You don't have any notes, or a notes directory of your own                  |
+| Getting started    | You don't have notes of your own yet, or your notes directory is missing    |
 | Needs attention    | There is a problem, such as a missing directory or unsaved edits to recover |
 | Since last session | To show how many notes were added, changed or deleted                       |
 
@@ -211,36 +222,59 @@ page was made, include ={written}=.
 :CUSTOM_ID: home-page-placeholders
 :END:
 
-| Placeholder       | What it shows                                               |
-|-------------------+-------------------------------------------------------------|
-| ={written}=         | when the page was made                                      |
-| ={time:FORMAT}=     | the same time, in your format, such as ={time:%A %d %B}=      |
-| ={notes}=           | how many notes are indexed                                  |
-| ={notes-size}=      | their total size                                            |
-| ={notes-by-type}=   | a list of note types, with the number and size of each      |
-| ={directories}=     | a list of your watched directories, and where new notes go  |
-| ={recent}=          | a list of links to the 8 most recently edited notes         |
-| ={index-file}=      | where the index is                                          |
-| ={index-size}=      | the size of the index                                       |
-| ={last-rebuild}=    | when the index was last rebuilt, and how long it took       |
-| ={list-time}=       | how long the first screen of the Notelist took              |
-| ={index-ready}=     | how long the index took to be ready                         |
-| ={malformed-file}=  | where =malformed.org= is (notes whose header needs attention) |
-| ={malformed-count}= | how many notes are malformed, and how many have no date     |
-| ={history-state}=   | whether search history is on or off                         |
-| ={history-count}=   | how many searches are kept, and the limit                   |
-| ={history-file}=    | where the search history is, or "none" if it is off         |
-| ={version}=         | the version of nvEmacs                                      |
-| ={emacs-version}=   | the version of Emacs                                        |
-| ={org-version}=     | the version of Org                                          |
-| ={sqlite-version}=  | the version of SQLite                                       |
-| ={commands}=        | a table of every command, with its default and current keys |
+These placeholders work only in the home page.  Styles have their own,
+which are slightly different: see [[#style-placeholders][Style placeholders]].  Only
+={time:FORMAT}= works in both.
+
+| Placeholder             | What it shows                                                            |
+|-------------------------+--------------------------------------------------------------------------|
+| ={commands}=              | a table of every command, with its default and current keys              |
+| ={directories}=           | a list of your watched directories, and where new notes go               |
+| ={docs-acknowledgements}= | the path of =docs/ACKNOWLEDGEMENTS.org=, where nvEmacs is installed        |
+| ={docs-commands}=         | the path of =docs/COMMANDS.org=, where nvEmacs is installed                |
+| ={docs-guide}=            | the path of =docs/GUIDE.org=, where nvEmacs is installed                   |
+| ={docs-install}=          | the path of =docs/INSTALL.org=, where nvEmacs is installed                 |
+| ={docs-llm}=              | the path of =docs/LLM.org=, where nvEmacs is installed                     |
+| ={docs-performance}=      | the path of =docs/PERFORMANCE.org=, where nvEmacs is installed             |
+| ={docs-readme}=           | the path of =README.org=, where nvEmacs is installed                       |
+| ={docs-settings}=         | the path of =docs/SETTINGS.org=, where nvEmacs is installed                |
+| ={docs-templates}=        | the path of =docs/TEMPLATES.org=, where nvEmacs is installed               |
+| ={docs-usage}=            | the path of =docs/USAGE.org=, where nvEmacs is installed                   |
+| ={emacs-version}=         | the version of Emacs                                                     |
+| ={history-count}=         | how many searches are kept, and the limit                                |
+| ={history-file}=          | where the search history is, or "none" if it is off                      |
+| ={history-state}=         | whether search history is on or off                                      |
+| ={index-file}=            | where the index is                                                       |
+| ={index-ready}=           | how long the index took to be ready                                      |
+| ={index-size}=            | the size of the index                                                    |
+| ={last-rebuild}=          | when the index was last rebuilt, and how long it took                    |
+| ={list-time}=             | how long the first screen of the Notelist took                           |
+| ={malformed-count}=       | how many notes are malformed, and how many have no date                  |
+| ={malformed-file}=        | where =malformed.org= is (notes whose header needs attention)              |
+| ={notes}=                 | how many notes are indexed                                               |
+| ={notes-by-type}=         | a list of note types, with the number and size of each                   |
+| ={notes-size}=            | their total size                                                         |
+| ={org-version}=           | the version of Org                                                       |
+| ={recent}=                | a list of links to your 8 most recently edited notes, without the manual |
+| ={sqlite-version}=        | the version of SQLite                                                    |
+| ={time:FORMAT}=           | the time the page was made, in your format, such as ={time:%A %d %B}=      |
+| ={version}=               | the version of nvEmacs                                                   |
+| ={written}=               | when the page was made, as "Homepage updated" shows it                   |
 
 ={list-time}= and ={index-ready}= show the latest time, along with the
 minimum, average and maximum from up to 20 recent sessions.
 
 Four placeholders add a list or table: ={notes-by-type}=, ={directories}=,
 ={recent}= and ={commands}=.  Put each of these on a line of its own.
+
+The ten =docs-= placeholders are paths, so you can link to the manual.
+The page opens these files read-only, even if you don't watch
+nvEmacs's =docs= directory:
+
+#+begin_example
+    In Org:       [[file:{docs-guide}][GUIDE.org]]
+    In Markdown:  [GUIDE.org](<file:{docs-guide}>)
+#+end_example
 
 
 ** Change the styles of new notes
@@ -316,13 +350,17 @@ in.  If a style has only settings, its notes start empty.
 :CUSTOM_ID: style-placeholders
 :END:
 
+These placeholders work only in styles.  The home page has its own,
+which are slightly different: see [[#home-page-placeholders][Home page placeholders]].  Only
+={time:FORMAT}= works in both.
+
 | Placeholder   | What it adds                                               |
 |---------------+------------------------------------------------------------|
-| ={title}=       | the title: what you typed, or nothing for an untitled note |
 | ={author}=      | your name, from the Emacs variable =user-full-name=          |
+| ={NAME-yaml}=   | ={title}=, ={author}= or ={path}= as YAML, such as ={title-yaml}=  |
 | ={path}=        | the full path of the new note                              |
-| ={time:FORMAT}= | the time, in your format                                   |
-| ={NAME-yaml}=   | any of the first three as YAML, such as ={title-yaml}=       |
+| ={time:FORMAT}= | the time the note is created, in your format               |
+| ={title}=       | the title: what you typed, or nothing for an untitled note |
 
 Only ={title}= and ={time:FORMAT}= work in =nvemacs-filename:=.  The
 filename and the text use the same time, so they always agree.

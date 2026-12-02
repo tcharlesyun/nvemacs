@@ -27,11 +27,12 @@ nvemacs-usage=.
 - [[#simple-search][Simple search]]
 - [[#boolean-search][Boolean search]]
 
-*Search by tag, directory, date or key*
+*Search by tag, directory, date, key or heading*
 - [[#search-prefixes][Search prefixes]]
 - [[#directories][Directories]]
 - [[#dates][Dates]]
 - [[#keys-and-values][Keys and values]]
+- [[#sections][Sections]]
 
 *More about searching*
 - [[#search-history][Search history]]
@@ -45,19 +46,22 @@ nvemacs-usage=.
 :CUSTOM_ID: searches-at-a-glance
 :END:
 
-| Type this        | To find notes                                              |
-|------------------+------------------------------------------------------------|
-| =whale=            | with "whale", even inside a longer word                    |
-| =whale ishmael=    | with both, anywhere and in any order                       |
-| ="blue whale"=     | with that exact phrase                                     |
-| =whale -ishmael=   | with "whale" but not "ishmael"                             |
-| =(whale OR shark)= | with "whale", "shark" or both                              |
-| =tag:work=         | with a tag that starts with "work"                         |
-| =dir:work=         | in a directory whose name starts with "work", or inside it |
-| =created:2026-11=  | created in November 2026                                   |
-| =created:-30d=     | created in the last 30 days                                |
-| =key:notes=        | with a key whose name starts with "notes"                  |
-| =meta:whale=       | with "whale" in a key's value or a header comment          |
+| Type this                 | To find notes                                              |
+|---------------------------+------------------------------------------------------------|
+| =whale=                     | with "whale", even inside a longer word                    |
+| =whale ishmael=             | with both, anywhere and in any order                       |
+| ="blue whale"=              | with that exact phrase                                     |
+| =whale -ishmael=            | with "whale" but not "ishmael"                             |
+| =(whale OR shark)=          | with "whale", "shark" or both                              |
+| =tag:work=                  | with a tag that starts with "work"                         |
+| =dir:work=                  | in a directory whose name starts with "work", or inside it |
+| =created:2026-11=           | created in November 2026                                   |
+| =created:-30d=              | created in the last 30 days                                |
+| =key:notes=                 | with a key whose name starts with "notes"                  |
+| =meta:whale=                | with "whale" in a key's value or a header comment          |
+| =section:insert=            | with a heading that contains "insert"                      |
+| =section:(insert contents)= | with one heading that contains both words                  |
+| =meta:(blue whale)=         | with both words in one key's value                         |
 
 You can combine these in one search.  For example, this finds notes
 that mention whales, have a tag starting with "work" and were created
@@ -293,6 +297,7 @@ want to find, with no space between them.
 | =modified:= | The date the file last changed                         | Dates           |
 | =key:=      | The start of a key's name                              | Keys and values |
 | =meta:=     | The value of any key, or a comment in the header       | Keys and values |
+| =section:=  | A heading in an Org or Markdown note                   | Sections        |
 
 *** Tags
 
@@ -308,6 +313,50 @@ front to leave notes out.
 #+end_example
 
 A minus sign works in the same way with every prefix.
+
+*** Groups after a prefix
+
+Parentheses right after a prefix make a group, and everything in the
+group is about one item: one tag, one key's name, one value, one
+heading, or the note's directory or date.  Inside a group you can use
+words, phrases in quotation marks and =OR=.  A space means that every
+word must match that one item, and =OR= means that any of them may.
+
+#+begin_example
+    meta:(blue whale)                 one key's value with both words
+    meta:blue meta:whale              both words, perhaps in different values
+    tag:(work OR home)                a tag that starts with "work" or "home"
+    key:("date created" OR author)    a key with either name
+    dir:(work OR archive)             notes in either directory
+    created:(2024 OR 2026)            created in 2024 or in 2026
+    section:(insert contents)         one heading with both words
+    -tag:(old OR draft)               leave out notes with either tag
+#+end_example
+
+*A group with spaces needs every word in one item.*  That suits values
+and headings, but tags and key names match by their start, so
+=tag:(work home)= looks for one tag that starts with both "work" and
+"home", and it seldom finds anything.  nvEmacs runs the search anyway
+and says so in the echo area.  For notes that have both tags, use
+=tag:work tag:home=, and for notes that have either, use =tag:(work OR
+home)=.  The same is true of =key:=.
+
+A note has only one directory and one of each date, so for =dir:= and
+the dates a group with spaces means the same as typing the prefix
+twice.  =dir:(work books)= finds notes in a =books= directory inside =work=,
+or in a =work= directory inside =books=, just as =dir:work dir:books= does.
+=created:(>=2024 <2025-06)= is a range of dates, and =created:(2024 2025)=
+finds nothing, because no note was created in both years.
+
+A group can't have a minus sign or another group inside it, because
+either could be read in two ways, and it can't mix =OR= and spaces, just
+as in a Boolean search.  If you type one of these, nvEmacs says so in
+the echo area instead of searching.  A minus sign in front of the
+prefix leaves out the notes that match the whole group.  While you are
+typing, a group that isn't closed yet runs to the end of the search,
+so =tag:(wor= already shows the notes with a tag that starts with "wor".
+To find a parenthesis itself, put it in quotation marks, as in
+=meta:"(draft)"=.
 
 *** If you haven't finished typing a prefix
 
@@ -504,7 +553,10 @@ nvemacs-keys-list=.
     -meta:whale         leave out notes that meta:whale would find
 #+end_example
 
-=meta:= also searches comments in a note's header.
+=meta:= also searches comments in a note's header.  When you open a note
+that =key:= or =meta:= found, the cursor goes to the first matching key
+line, as it goes to a heading for =section:=.  See "Opening a note at
+its section or key" below.
 
 *** Combining the two
 
@@ -516,7 +568,9 @@ nvEmacs checks each one separately.  For example:
 #+end_example
 
 This finds notes that have a Notes key and also have "whale" in any
-value.  The word might be in a different key, such as Author.
+value.  The word might be in a different key, such as Author.  To find
+two words in the same value, use a group, as in =meta:(blue whale)=: see
+"Groups after a prefix" above.
 
 *** Where keys are found
 
@@ -529,6 +583,78 @@ joins their names with a dot, so if =name:= is indented under =author:=,
 the key is =author.name=.  You can find it with =key:author=.  If a key
 has a list, each item is a separate value.
 
+
+** Sections
+:PROPERTIES:
+:CUSTOM_ID: sections
+:END:
+
+A section is a heading in a note: a line that starts with one or more
+=*= and a space in Org, or with one to six =#= and a space in Markdown.
+=section:= finds notes by the text of their headings, so you know that
+what you typed is a heading and not just a word somewhere in the note.
+Like any word, it ignores case and can be part of a longer word, so
+=section:ins= finds "Insert notes".  Plain-text notes have no sections.
+
+#+begin_example
+    section:insert                    a heading with "insert" in it
+    section:"insert file contents"    that phrase, in one heading
+    section:(insert contents)         one heading with both words, in any order
+    section:(insert OR contents)      a heading with either word
+    section:insert section:contents   each word in a heading, perhaps two different ones
+    -section:draft                    leave out notes with a heading containing "draft"
+#+end_example
+
+*** One heading or several
+
+Parentheses after =section:= make a group, as they do after any prefix,
+so everything in them must be in the same heading.  Without
+parentheses, each =section:= can match a different heading in the same
+note.  See "Groups after a prefix" above for what a group can hold.
+
+A phrase is stricter than a group, because its words must be together
+and in order.  =section:"insert contents"= doesn't find a heading called
+"insert file contents", but =section:(insert contents)= does.
+
+*** Other words in the search
+
+The other words in a search can be anywhere in the note, not only in
+the section.  For example, =section:insert file= finds notes that have a
+heading containing "insert" and the word "file" anywhere in them.
+
+*** What counts as a heading
+
+In Org, a heading's text includes a TODO keyword and a priority, such
+as =TODO [#A]=, but not its tags, which =tag:= searches.  A line that
+starts with =*= inside a source, example, export or comment block is
+code rather than a heading, and so is a =#= line inside a Markdown code
+fence or front matter.  nvEmacs doesn't read Markdown headings that
+are underlined with a line of equals signs or hyphens.
+
+*** Opening a note at its section or key
+
+When you open a note that =section:= found, the cursor goes to the first
+matching heading, in the middle of the window, and every matching
+heading is highlighted.  The header line at the top of the window says
+how many headings match, which one you are on and how to move between
+them.  =M-g n= goes to the next one and =M-g p= to the previous one: these
+are Emacs's own keys for moving between matches.  The Notecontent
+shows the same heading when you select the note.
+
+A note that =key:= or =meta:= found opens in the same way at its matching
+key lines, which are the keys whose names start with your word for
+=key:=, and the values and header comments that contain it for =meta:=.  A
+key inside a property drawer counts too, and the drawer opens to show
+it.  If the search also has =section:=, the headings and key lines make
+one list in the order they appear in the note, and the header line
+counts them as lines.  nvEmacs doesn't know which line a key in JSON
+front matter is on, so a note with JSON front matter opens at the top.
+
+The highlights are not part of the note and are never saved.  They
+stay while you type, and they go when the note is no longer shown.  If
+an Org note starts folded, nvEmacs unfolds just enough to show each
+matching line.  Other words in the search don't move the cursor or get
+highlighted.
 
 ** Search history
 :PROPERTIES:

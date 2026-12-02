@@ -540,13 +540,16 @@ When nvEmacs starts, the Notecontent shows a home page with an
 overview of your notes.  Anything that needs your attention, such as
 edits to recover, appears at the top.  Below that, you can see:
 
-- how many notes you have, and the notes you edited recently;
+- how many notes you have, as of when the page was updated, and the
+  notes you edited recently;
 - your watched directories, where new notes are saved, and their
   style;
-- the size and speed of the index, and the versions of nvEmacs and the
-  software it uses;
-- tips for searching, and every command with its default and current
-  keys.
+- the versions of nvEmacs and the software it uses;
+- a link to this guide.
+
+When you are new to nvEmacs, a "Getting started" section at the top
+shows what is left to set up, such as your notes directory and a key
+to return to nvEmacs.  It goes away once you have notes of your own.
 
 The page stays on the screen while you type a search, resize the
 window or move it to another display.  When you select or open a note,
@@ -555,8 +558,11 @@ selected" if there is nothing to show.  Use =M-x nvemacs-homepage-show=
 to update the home page and bring it back.
 
 You can change what the page shows by editing a copy of its template
-in Org or Markdown.  nvEmacs overwrites the page whenever it updates
-it, so always edit the template.  [[file:TEMPLATES.org][TEMPLATES.org]] shows you how.
+in Org or Markdown.  nvEmacs also comes with =homepage-full.org=, a
+longer page that shows everything a template can include, such as the
+speed of the index and every command with its keys.  nvEmacs
+overwrites the page whenever it updates it, so always edit the
+template.  [[file:TEMPLATES.org][TEMPLATES.org]] shows you how.
 
 
 ** Which files are notes
@@ -752,8 +758,8 @@ can be rebuilt with the same information:
 
 The home page is named =homepage.md= if you use a Markdown template.
 nvEmacs updates it when you exit, after an upgrade and when its
-template changes.  To keep it somewhere else, set
-=nvemacs-homepage-file=.
+template changes.  To keep the finished page somewhere else, set
+=nvemacs-homepage-file=; to use a different template, see [[file:TEMPLATES.org][TEMPLATES.org]].
 
 Each log file can grow to 10 KB.  The logs contain only counts and
 timings, never the text of your notes, your searches or your

@@ -159,15 +159,24 @@ differences, even with the same number of notes.
 
 *** The size of your collection
 
-The home page (=M-x nvemacs-homepage-show=) shows:
-- *Notes indexed*: the number of notes, then their total size, which is
-  "Text" in the table.
-- *Database*: the index file, then its size, which is "Index size" in
-  the table.
+The home page (=M-x nvemacs-homepage-show=) shows *Notes indexed*: the
+number of notes, then their total size, which is "Text" in the table.
+
+The other numbers in this section are on the full home page,
+=homepage-full.org=, which comes with nvEmacs.  To use it, add this line
+to your init file:
+
+#+begin_example
+    (setq nvemacs-homepage-template "homepage-full.org")
+#+end_example
+
+See section "Use a different file" in [[file:TEMPLATES.org][TEMPLATES.org]] for additional
+details.  The full home page also shows *Database*: the index file, then
+its size, which is "Index size" in the table.
 
 The home page uses binary units, so its numbers look smaller.  For
-example, the 2.4 GB index in the table would be 2.2 GiB on the home
-page.  They are the same size: 1 GiB is 1,073,741,824 bytes.
+example, the 2.4 GB index in the table would be 2.2 GiB on the full
+home page.  They are the same size: 1 GiB is 1,073,741,824 bytes.
 
 =M-x nvemacs-report-index= also shows the number of notes, how many of
 them are in the second set of tables ("with Hangul/Hanja"), and the
@@ -183,8 +192,8 @@ took:
 nvEmacs: indexed 4000 notes in 4.8 s
 #+end_example
 
-The home page shows the time too, beside *Last full rebuild*.  For an
-index built before v0.0.10, it shows only the date.
+The full home page shows the time too, beside *Last full rebuild*.  For
+an index built before v0.0.10, it shows only the date.
 
 To time a new build, use =M-x nvemacs-index-rebuild=.  It deletes the
 index, not your notes, and builds it again from every note.  This can
@@ -221,8 +230,8 @@ nvEmacs does not report a time that matches "All matches".
 
 *** The time to start
 
-The home page shows two startup times.  *They are not search times*, and
-there is nothing in the tables to compare them with.
+The full home page shows two startup times.  *They are not search
+times*, and there is nothing in the tables to compare them with.
 - *First screen of the notelist*: the time to set up the windows and
   show the newest notes, after the index step.
 - *Index ready*: the time for the index step, plus the check for changed

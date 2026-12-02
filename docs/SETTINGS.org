@@ -58,6 +58,27 @@ You can set several things at once:
           nvemacs-notelist-columns "title, tags, created, modified")
 #+end_example
 
+*If you installed nvEmacs with =use-package=*, as INSTALL.org shows, put
+your settings inside that block, after =:config=.  One =:config= is enough
+for any number of lines:
+
+#+begin_example
+    (use-package nvemacs
+      :vc (:url "https://github.com/tcharlesyun/nvemacs" :rev :newest)
+      :bind ("<f8>" . nvemacs-searchbar-return)
+      :config
+      (setq nvemacs-default-arrangement 'side)
+      (setq nvemacs-notelist-columns "title, tags, created, modified"))
+#+end_example
+
+A =setq= line placed straight after =:bind=, without =:config= in front of
+it, is read as another key binding, so Emacs reports "Failed to parse
+package nvemacs" and mentions =bind-keys=.  You can use =:custom= instead
+of =:config=.  Its lines hold a setting and its value without =setq=, as
+in =(nvemacs-default-arrangement 'side)=, and they take effect when
+Emacs starts, while the lines after =:config= run when nvEmacs first
+loads.  For nvEmacs's settings either works.
+
 In the examples on this page, =t= means yes or on.  Depending on the
 setting, =nil= means no, off or that no value has been set.
 
@@ -420,10 +441,15 @@ notes.
 
 Default: ="homepage.org"=
 
+This is the file you write and edit.  nvEmacs reads it, fills in its
+placeholders and saves the result as the finished page,
+=nvemacs-homepage-file=.  It never changes the template.
+
 The template for the home page.  You can use the name of a file in
 your templates directory, or a full path.  If the name isn't in your
-directory, nvEmacs looks for it among its own templates, =homepage.org=
-and =homepage.md=.
+directory, nvEmacs looks for it among its own templates, =homepage.org=,
+=homepage.md= and =homepage-full.org=, a longer page that uses every
+placeholder.
 
 The default page uses Org and is shown in Org mode.  If you have a
 Markdown mode installed to render Markdown, you can use the Markdown
@@ -434,6 +460,12 @@ mostly plain text.
 *** nvemacs-homepage-file
 
 Default: =nil=
+
+The finished home page that nvEmacs makes from your template, not the
+template itself.  You don't need to set it to use your own template:
+set =nvemacs-homepage-template= for that.  Never point it at your
+template, because nvEmacs overwrites this file.  If you set it, use a
+full path, because nvEmacs doesn't expand a relative one.
 
 Where to save the finished home page.  With =nil=, it goes in the data
 directory as =homepage.org=, or with the same extension as your
@@ -759,6 +791,7 @@ again.
 | =nvemacs-tags=             | Same as =shadow=               | The tags column                                               |
 | =nvemacs-selected-title=   | Same as =region=               | A selected note's title on the Searchbar                      |
 | =nvemacs-history-gutter=   | Blue, to suit the background | The bar beside your search history                            |
+| =nvemacs-section-match=    | Same as =lazy-highlight=       | Matching headings and key lines, in the note a search opened  |
 | =nvemacs-homepage-heading= | Same as =bold=                 | Headings on a Markdown home page                              |
 | =nvemacs-homepage-code=    | Same as a constant in code   | Code on a Markdown home page                                  |
 

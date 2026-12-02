@@ -67,7 +67,9 @@ then restart Emacs:
 
 The first time Emacs starts with these lines, it downloads nvEmacs
 from GitHub and installs it in =~/.emacs.d/elpa/=.  After that, Emacs
-uses the installed copy and does not go online.
+uses the installed copy and does not go online.  To change nvEmacs's
+settings, add them to this block after =:config=.  See section "How to
+change a setting" in [[file:SETTINGS.org][SETTINGS.org]] for additional details.
 
 Keep =:rev :newest=, because it is what makes upgrades work.  It
 installs the newest commit, and every commit in the repository is a

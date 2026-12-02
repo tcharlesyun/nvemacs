@@ -106,6 +106,12 @@ showing, the note takes over the whole frame.  If a search has
 parentheses or can't be read, =RET= doesn't create a note from it.  See
 "Boolean search" and "Dates" in [[file:USAGE.org][USAGE.org]].
 
+When your search has =section:=, =key:= or =meta:=, the note opens at the
+first heading or key line that matches, and every matching line is
+highlighted.  =M-g n= and =M-g p=, Emacs's own keys for moving between
+matches, go to the next and previous one.  See section "Opening a note
+at its section or key" in [[file:USAGE.org][USAGE.org]] for additional details.
+
 =M-RET= does the same things as =RET=, but it always uses the whole frame.
 To bring back the earlier layout, press =F8= or =C-c )=, or kill the
 note's buffer.  In a terminal, you can also press =ESC= and then =RET=.

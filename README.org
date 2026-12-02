@@ -49,7 +49,9 @@ additional details.
 
 1. Add these lines to your init file, which is usually
    =~/.emacs.d/init.el=, and restart Emacs.  The first time, Emacs
-   downloads nvEmacs from GitHub.
+   downloads nvEmacs from GitHub.  After that, Emacs doesn't look for
+   newer versions on its own.  See section "Upgrade" in [[file:docs/INSTALL.org][INSTALL.org]]
+   for additional details.
 
    #+begin_example
        (use-package nvemacs
