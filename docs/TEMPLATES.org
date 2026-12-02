@@ -5,120 +5,90 @@
 #+Date:     [2026-11-30 Mon 14:47]
 #+STARTUP:  hidestars
 #+STARTUP:  showall
+#+STARTUP:  hidedrawers
 #+STARTUP:  oddeven
 #+OPTIONS:  padline:no
 
 
 * nvEmacs — Templates
 
-A template is a text file that nvEmacs fills in.  It holds ordinary text
-and placeholders, such as ={notes}= or ={title}=, which nvEmacs replaces
-with their values.  There are two kinds:
+Templates let you change what appears on the home page and what goes
+into your new notes.  A template is an ordinary text file with
+/placeholders/, such as ={notes}= or ={title}=, which nvEmacs replaces with
+the real values.
 
-| Template      | Files                       | What it sets                                    |
-|---------------+-----------------------------+-------------------------------------------------|
-| The home page | =homepage.org= or =homepage.md= | what the Notecontent shows when nvEmacs starts  |
-| Styles        | the files in =styles/=        | how a new note is named and what it starts with |
+| Template      | Files                       | What it controls                                               |
+|---------------+-----------------------------+----------------------------------------------------------------|
+| The home page | =homepage.org= or =homepage.md= | What the Notecontent shows when nvEmacs starts                 |
+| Styles        | The files in =styles/=        | How a new note is named, where it goes and what it starts with |
 
-nvEmacs comes with both, in its =templates/= folder, and they work as they
-are.  This page explains how to change them.  [[file:SETTINGS.org][SETTINGS.org]] lists every
-setting, and [[file:COMMANDS.org][COMMANDS.org]] every command.
+You don't need to change anything to use the templates that come with
+nvEmacs.  If you would like to, set up a directory for your own
+templates first, and then go to the kind of template you want to
+change.
+
+*Start here*
+- [[#set-up-your-templates-directory][Set up your templates directory]]
+
+*Change the home page*
+- [[#change-the-home-page][Change the home page]]
+- [[#home-page-placeholders][Home page placeholders]]
+
+*Change new notes*
+- [[#change-the-styles-of-new-notes][Change the styles of new notes]]
+- [[#style-placeholders][Style placeholders]]
+
+*Get help*
+- [[#writing-templates][Writing templates]]
+- [[#if-something-looks-wrong][If something looks wrong]]
 
 
-** Your templates folder
+** Set up your templates directory
+:PROPERTIES:
+:CUSTOM_ID: set-up-your-templates-directory
+:END:
 
-Change copies of the templates, not the files that come with nvEmacs.  An
-upgrade can stop because of a file you changed, and reinstalling nvEmacs
-can remove your changes.  Keep the copies in a folder of your own:
+Always work on copies of the templates.  If you change the files that
+come with nvEmacs, they could stop an upgrade from finishing, and you
+could lose your changes if you reinstall nvEmacs.
 
-1. Make a folder for them.  Put it outside your watched folders, or make
-   it a hidden folder inside one, such as =.templates/=.  Otherwise, the
-   templates are listed as notes.
-2. Copy what you want to change from nvEmacs's =templates/= folder: a home
-   page file, the =styles/= folder, or both.  To find that folder, use
-   =C-h v nvemacs-template-directory= before step 3.
-3. Add your folder to your init file, and then restart Emacs:
+1. Make a directory for your copies.  Put it outside your watched
+   directories, or use a hidden directory inside one, such as
+   =.templates/=.  Otherwise, your templates will be listed as notes.
+2. Find the templates that come with nvEmacs.  To see where they are,
+   type =C-h v=, enter =nvemacs-template-directory= and press =RET=.  Do
+   this before the last step, which changes the value you see there.
+3. Copy what you want to change into your directory.  You can copy a
+   home page file, the whole =styles/= directory, or both.
+4. Add your directory to your init file, and then restart Emacs:
 
    #+begin_example
        (setq nvemacs-template-directory "~/notes/.templates/")
    #+end_example
 
-You only need to copy what you change:
+You only need to copy the kind of template you want to change, but the
+two kinds work differently:
 
-- *Home page:* if your folder does not have the template, nvEmacs uses its
-  own.
-- *Styles:* if your folder has a =styles/= folder, nvEmacs uses only the
-  styles in it.  Copy the whole =styles/= folder to keep the ones that come
-  with nvEmacs.  Deleting a file from your copy removes that style.
+- *Home page:* if your directory doesn't have the template, nvEmacs uses
+  its own.
+- *Styles:* if your directory has a =styles/= directory, nvEmacs uses *only*
+  the styles in it.  To keep the ones that come with nvEmacs, copy the
+  whole directory.  To remove a style, delete its file from your copy.
 
 
-** The home page
+** Change the home page
+:PROPERTIES:
+:CUSTOM_ID: change-the-home-page
+:END:
 
-*** What it shows
+*** Edit the page
 
-When nvEmacs starts, the Notecontent shows the home page.  Selecting or
-opening a note replaces it.  =M-x nvemacs-homepage-show= brings it back, up
-to date.  To start without it:
+1. Copy =homepage.org= into your templates directory.
+2. Edit your copy.
+3. Use =M-x nvemacs-homepage-show= to see the result.
 
-#+begin_example
-    (setq nvemacs-homepage-show-at-start nil)
-#+end_example
-
-The template sets everything on the page except these three sections.
-nvEmacs adds them at the top when they apply, and keeps them current:
-
-- *Getting started:* you have no notes yet, or no notes folder of your own.
-- *Needs attention:* for example, there are unsaved edits to recover, or a
-  watched folder is missing.
-- *Since last session:* how many notes were added, changed or deleted.
-
-*** When it is updated
-
-nvEmacs fills in the template, saves the result as a page, and shows the
-saved page.  It makes a new page:
-
-- when nvEmacs exits;
-- when you use =M-x nvemacs-homepage-show=, or press =g= on the page;
-- when it is about to show the page, and there is no saved page, the
-  template has changed, you chose a different template, or nvEmacs has a
-  new version.
-
-This means that at startup, the numbers and times from the template are
-usually from the last time nvEmacs exited.  ={written}= shows when the page
-was made.
-
-Always edit the template.  nvEmacs overwrites the saved page.
-
-*** Org or Markdown
-
-*Org is the default.*  nvEmacs relies on Org mode, which comes with Emacs,
-to format the page and hide its markup.  The whole page is open unless the
-template has a line such as =#+STARTUP: overview=, which Org follows.
-
-*Markdown is also possible.*  If you have a Markdown mode installed to
-render Markdown, you can use the Markdown template.  nvEmacs doesn't
-explain Markdown itself, so you'll need to know how to write it.
-
-- *With a Markdown mode:* nvEmacs uses the mode that Emacs uses for files
-  with the template's extension, usually =.md=.  That mode and its settings
-  decide how the page looks, including whether its markup is hidden.
-- *Without one:* the page is mostly plain text.  nvEmacs formats only
-  headings, code and links to notes.
-
-Either way, the page is read-only, and its links open notes in the
-Notecontent.
-
-The template's extension decides how nvEmacs fills it in: =.md= and
-=.markdown= are Markdown, and anything else is Org.
-
-*** How to change it
-
-After each change below, use =M-x nvemacs-homepage-show= to see the result.
-If you changed your init file, restart Emacs first.
-
-*To edit the template,* copy =homepage.org= to your templates folder, and
-edit the copy.  This is a complete template (start each line at the left
-margin):
+A template can be very short.  This one is complete, and each line
+should start at the left margin:
 
 #+begin_example
     * My notes
@@ -130,82 +100,251 @@ margin):
     {recent}
 #+end_example
 
-*To use a different file,* put it in your templates folder, and add its
-name to your init file:
+[[#home-page-placeholders][Home page placeholders]] lists everything you can include.  Always edit
+the template and not the finished page, because nvEmacs overwrites the
+page.
+
+*** Use a different file
+
+To keep the original and use another template, put the new file in
+your templates directory and add its name to your init file:
 
 #+begin_example
     (setq nvemacs-homepage-template "work.org")
 #+end_example
 
-If it is somewhere else, use its full path.  Keep it out of your watched
-folders, as above:
+If the file is somewhere else, use its full path instead.  Again, keep
+it out of your watched directories.
 
 #+begin_example
     (setq nvemacs-homepage-template "~/pages/work.org")
 #+end_example
 
-*To use Markdown,* use the template that comes with nvEmacs, or your own
-copy of it in your templates folder:
+Whenever you change your init file, restart Emacs, and then use =M-x
+nvemacs-homepage-show= to see the result.
+
+*** Choose Org or Markdown
+
+*Org is the default.*  nvEmacs uses Org mode, which comes with Emacs, to
+format the page and hide its markup.  All of the sections start open.
+If you want Org to start with them closed, add a line such as
+=#+STARTUP: overview= to the template.
+
+*You can also use Markdown.*  If you have a Markdown mode installed to
+render Markdown, you can use the Markdown template.  nvEmacs doesn't
+explain Markdown itself, so you'll need to know how to write it.  To
+use the template that comes with nvEmacs, or your own copy of it, add
+this line:
 
 #+begin_example
     (setq nvemacs-homepage-template "homepage.md")
 #+end_example
 
-*To go back to the original page,* remove the
-=nvemacs-homepage-template= line from your init file.  If your templates
-folder has its own =homepage.org=, rename, move or delete that file too.
+How the page looks depends on whether you have a Markdown mode:
+
+- *With a Markdown mode,* nvEmacs uses the mode that Emacs normally uses
+  for files with the template's extension, which is usually =.md=.  The
+  mode and its settings control how the page looks, including whether
+  you see the markup.
+- *Without one,* the page is mostly plain text.  nvEmacs formats only
+  headings, code and links to notes.
+
+In both Org and Markdown, the page is read-only, and its links open
+notes in the Notecontent.  nvEmacs treats a template as Markdown if
+its extension is =.md= or =.markdown=, and as Org if it has any other
+extension.
+
+*** Go back to the original page
+
+Remove the =nvemacs-homepage-template= line from your init file.  If
+your templates directory has its own =homepage.org=, rename, move or
+delete that file too.  Then restart Emacs and use =M-x
+nvemacs-homepage-show=.
+
+*** Start without the home page
+
+Add this line to your init file if you don't want to see the home page
+when nvEmacs starts:
+
+#+begin_example
+    (setq nvemacs-homepage-show-at-start nil)
+#+end_example
+
+You can still use =M-x nvemacs-homepage-show= whenever you want to see
+it.  When the page is on the screen, selecting or opening a note
+replaces it.
+
+*** The sections nvEmacs adds
+
+The template controls everything except three sections.  nvEmacs adds
+these at the top when they are needed, and keeps them up to date:
+
+| Section            | When you see it                                                             |
+|--------------------+-----------------------------------------------------------------------------|
+| Getting started    | You don't have any notes, or a notes directory of your own                  |
+| Needs attention    | There is a problem, such as a missing directory or unsaved edits to recover |
+| Since last session | To show how many notes were added, changed or deleted                       |
+
+If nvEmacs couldn't read your settings, the page explains the problem
+instead of showing "Getting started" and "Since last session".
+
+*** When the page is updated
+
+nvEmacs saves a finished copy of the page, normally in its data
+directory, so it doesn't need to make a new one every time.  See
+section "The data directory" in [[file:GUIDE.org][GUIDE.org]] for additional details.
+
+nvEmacs updates the page:
+
+- when you exit nvEmacs;
+- when you use =M-x nvemacs-homepage-show=, or press =g= on the page;
+- when it is about to show the page, if there is no saved page, the
+  template has changed, you chose a different template, or nvEmacs has
+  a new version.
+
+This means that when nvEmacs starts, the numbers and times from your
+template are usually from the last time you exited.  To show when the
+page was made, include ={written}=.
 
 *** Home page placeholders
+:PROPERTIES:
+:CUSTOM_ID: home-page-placeholders
+:END:
 
-| Placeholder         | What it shows                                                 |
-|---------------------+---------------------------------------------------------------|
-| ={written}=         | when the page was made                                        |
+| Placeholder       | What it shows                                               |
+|-------------------+-------------------------------------------------------------|
+| ={written}=         | when the page was made                                      |
 | ={time:FORMAT}=     | the same time, in your format, such as ={time:%A %d %B}=      |
-| ={notes}=           | how many notes are indexed                                    |
-| ={notes-size}=      | their total size                                              |
-| ={notes-by-type}=   | a list of note types, with the number and size of each        |
-| ={folders}=         | a list of your watched folders, and where new notes go        |
-| ={recent}=          | a list of links to the 8 most recently edited notes           |
-| ={index-file}=      | where the index is                                            |
-| ={index-size}=      | the size of the index                                         |
-| ={last-rebuild}=    | when the index was last rebuilt, and how long it took         |
-| ={list-time}=       | how long the first screen of the Notelist took                |
-| ={index-ready}=     | how long the index took to be ready                           |
+| ={notes}=           | how many notes are indexed                                  |
+| ={notes-size}=      | their total size                                            |
+| ={notes-by-type}=   | a list of note types, with the number and size of each      |
+| ={directories}=     | a list of your watched directories, and where new notes go  |
+| ={recent}=          | a list of links to the 8 most recently edited notes         |
+| ={index-file}=      | where the index is                                          |
+| ={index-size}=      | the size of the index                                       |
+| ={last-rebuild}=    | when the index was last rebuilt, and how long it took       |
+| ={list-time}=       | how long the first screen of the Notelist took              |
+| ={index-ready}=     | how long the index took to be ready                         |
 | ={malformed-file}=  | where =malformed.org= is (notes whose header needs attention) |
-| ={malformed-count}= | how many notes are malformed, and how many have no date       |
-| ={history-state}=   | whether search history is on or off                           |
-| ={history-count}=   | how many searches are kept, and the limit                     |
-| ={history-file}=    | where the search history is, or "none" if it is off           |
-| ={version}=         | the version of nvEmacs                                        |
-| ={emacs-version}=   | the version of Emacs                                          |
-| ={org-version}=     | the version of Org                                            |
-| ={sqlite-version}=  | the version of SQLite                                         |
-| ={commands}=        | a table of every command, with its default and current keys   |
+| ={malformed-count}= | how many notes are malformed, and how many have no date     |
+| ={history-state}=   | whether search history is on or off                         |
+| ={history-count}=   | how many searches are kept, and the limit                   |
+| ={history-file}=    | where the search history is, or "none" if it is off         |
+| ={version}=         | the version of nvEmacs                                      |
+| ={emacs-version}=   | the version of Emacs                                        |
+| ={org-version}=     | the version of Org                                          |
+| ={sqlite-version}=  | the version of SQLite                                       |
+| ={commands}=        | a table of every command, with its default and current keys |
 
-={list-time}= and ={index-ready}= show the latest time, and the minimum,
-average and maximum of up to 20 recent sessions.  Put lists and tables
-(={notes-by-type}=, ={folders}=, ={recent}= and ={commands}=) on lines of
-their own.
+={list-time}= and ={index-ready}= show the latest time, along with the
+minimum, average and maximum from up to 20 recent sessions.
+
+Four placeholders add a list or table: ={notes-by-type}=, ={directories}=,
+={recent}= and ={commands}=.  Put each of these on a line of its own.
 
 
-** Styles: templates for new notes
+** Change the styles of new notes
+:PROPERTIES:
+:CUSTOM_ID: change-the-styles-of-new-notes
+:END:
 
-A style sets how a new note is named, where it goes and what it starts
-with.  =RET= and =C-c C-n= use the default style.  =C-c C-m= shows a menu
-of every style: press a style's key to make a note with it.  The default is
-journal until you choose another with =M-x nvemacs-note-style-default-set=.
+A style controls how a new note is named, where it is saved and what
+it contains to begin with.  =RET= and =C-c C-n= use your default style.
+To use another one, press =C-c C-m= to open a menu of your styles, and
+then press the key for the one you want.
+
+The default style is journal.  To choose a different one, use =M-x
+nvemacs-note-style-default-set=.
 
 *** The styles that come with nvEmacs
 
-| Style    | Key | File          | The new note                                       |
-|----------+-----+---------------+----------------------------------------------------|
+| Style    | Key | File        | The new note                                       |
+|----------+-----+-------------+----------------------------------------------------|
 | journal  | j   | =journal.org= | Org, named by the time and title                   |
 | topic    | t   | =topic.org=   | Org, with the same text, named by the title        |
 | markdown | m   | =markdown.md= | Markdown front matter, named by the time and title |
 | blank    | b   | =blank.txt=   | an empty text note, named by the title             |
 
-This is the journal style.  Its first two lines are settings, which are
-left out of the note:
+*** Add or change a style
+
+Before you start, [[#set-up-your-templates-directory][set up your templates directory]] with a copy of the
+=styles/= directory.
+
+1. In your =styles/= directory, edit a style, or copy one and give it a
+   new name.  Each style is named after its file, so =work.org= becomes
+   the work style.
+2. Choose the settings at the top of the file, as explained below.
+3. After the settings, write the text you want in each new note.
+4. Press =C-c C-m= to try the style.  You don't need to restart Emacs.
+
+New notes use the same extension as their style.  It must be one of
+the types in =nvemacs-import-extensions=, which are =org=, =md= and =txt= by
+default.
+
+*** Style settings
+
+A style can begin with any of these settings, and all of them are
+optional:
+
+#+begin_example
+    nvemacs-filename: {time:%Y-%m-%d-%Hh%Mm}-{title}
+    nvemacs-key: w
+    nvemacs-directory: work/
+#+end_example
+
+| Setting            | What it sets                           | If you leave it out                         |
+|--------------------+----------------------------------------+---------------------------------------------|
+| =nvemacs-filename:=  | The filename, without its extension    | The title, or the time if there is no title |
+| =nvemacs-key:=       | A letter or digit for the =C-c C-m= menu | The next free digit                         |
+| =nvemacs-directory:= | The directory for the note             | The directory for new notes                 |
+
+- *Filename:* spaces and punctuation in the title become =_=.
+- *Key:* if another style already has the key, this style gets the next
+  free digit instead.
+- *Directory:* unless you use a full path, this is inside the directory
+  where new notes are saved (see =M-x
+  nvemacs-index-directory-new-notes=).  In either case, it must be
+  inside a watched directory.  If it doesn't exist, the menu tells
+  you, and nvEmacs asks before creating it.
+
+The settings end at the first line that isn't one.  Everything after
+them becomes the text of the new note, with its placeholders filled
+in.  If a style has only settings, its notes start empty.
+
+*** Style placeholders
+:PROPERTIES:
+:CUSTOM_ID: style-placeholders
+:END:
+
+| Placeholder   | What it adds                                               |
+|---------------+------------------------------------------------------------|
+| ={title}=       | the title: what you typed, or nothing for an untitled note |
+| ={author}=      | your name, from the Emacs variable =user-full-name=          |
+| ={path}=        | the full path of the new note                              |
+| ={time:FORMAT}= | the time, in your format                                   |
+| ={NAME-yaml}=   | any of the first three as YAML, such as ={title-yaml}=       |
+
+Only ={title}= and ={time:FORMAT}= work in =nvemacs-filename:=.  The
+filename and the text use the same time, so they always agree.
+
+In Markdown front matter, use the =-yaml= placeholders so that GitHub
+and Markdown viewers can read it.  They add quotation marks only when
+YAML needs them:
+
+| Title        | What is written | How YAML would read it without quotation marks |
+|--------------+-----------------+------------------------------------------------|
+| Garden plans | Garden plans    | as text, so it doesn't need them               |
+| Budget: Q1   | "Budget: Q1"    | as an error                                    |
+| #ideas       | "#ideas"        | as a comment                                   |
+| Yes          | "Yes"           | as true                                        |
+| 2026         | "2026"          | as a number                                    |
+
+When nvEmacs adds tags to front matter, it follows the same rule.
+
+*** Example: the journal style
+
+The first two lines are settings, so they don't appear in the note.
+Everything below them does.
 
 #+begin_example
     nvemacs-filename: {time:%Y-%m-%d-%Hh%Mm}-{title}
@@ -225,8 +364,11 @@ left out of the note:
     ,#+Notes:    add a hidden note here.
 #+end_example
 
-The markdown style has the same fields as YAML front matter.  The STARTUP
-and OPTIONS lines are Org settings with no Markdown equivalent:
+*** Example: the markdown style
+
+This style has the same fields as the journal style, but they are
+written as YAML front matter.  It leaves out the STARTUP and OPTIONS
+lines, which are Org settings that have no Markdown equivalent.
 
 #+begin_example
     nvemacs-filename: {time:%Y-%m-%d-%Hh%Mm}-{title}
@@ -243,98 +385,77 @@ and OPTIONS lines are Org settings with no Markdown equivalent:
     ---
 #+end_example
 
-From these notes, nvEmacs reads the title (=#+Title:=, =title:=), the
-created date (=#+Created:=, =created:=) and the tags (=#+filetags:=,
-=tags: [a, b]=).  An ordinary search does not look in the other =#+= lines
-or the rest of the front matter.  =key:= and =meta:= do: see
-[[file:USAGE.org][USAGE.org]].
+*** How nvEmacs uses these fields
 
-*** How to change or add a style
+nvEmacs reads three details from the notes these styles create:
 
-Set up your templates folder, with a copy of the =styles/= folder, as
-described above.  Then edit, add or delete files in your copy.  Each file
-is a style, named after the file: =work.org= is the work style.  Changes
-take effect the next time you make a note, without restarting Emacs.
+| Detail       | In Org      | In Markdown  |
+|--------------+-------------+--------------|
+| Title        | =#+Title:=    | =title:=       |
+| Created date | =#+Created:=  | =created:=     |
+| Tags         | =#+filetags:= | =tags: [a, b]= |
 
-A style can start with these settings.  All of them are optional:
-
-#+begin_example
-    nvemacs-filename: {time:%Y-%m-%d-%Hh%Mm}-{title}
-    nvemacs-key: w
-    nvemacs-folder: work/
-#+end_example
-
-- =nvemacs-filename:= is the file name without its extension.  Spaces and
-  punctuation in the title become =_=.  Without this line, the title names
-  the note.  If there is no title either, the time does.
-- =nvemacs-key:= is the key for the style in the =C-c C-m= menu, one letter
-  or digit.  Without it, or if another style has that key, the style gets
-  the next free digit.
-- =nvemacs-folder:= is the folder for the note.  It is inside the folder
-  for new notes (see =M-x nvemacs-index-folder-new-notes=), unless you give
-  a full path.  Either way, it must be inside a watched folder.  If it does
-  not exist, the menu says so, and nvEmacs asks before creating it.
-
-The settings end at the first line that is not one.  The rest is the text
-of the new note, copied as written with its placeholders filled in.  A
-style with only settings makes an empty note.
-
-The style's extension becomes the note's extension.  It must be one of
-=nvemacs-import-extensions= (org, md and txt by default).
-
-*** Style placeholders
-
-| Placeholder     | What it adds                                               |
-|-----------------+------------------------------------------------------------|
-| ={title}=       | the title: what you typed, or nothing for an untitled note |
-| ={author}=      | your name, from the Emacs variable =user-full-name=        |
-| ={path}=        | the full path of the new note                              |
-| ={time:FORMAT}= | the time, in your format                                   |
-| ={NAME-yaml}=   | any of the first three as YAML, such as ={title-yaml}=     |
-
-Only ={title}= and ={time:FORMAT}= work in =nvemacs-filename:=.  The file
-name and the text use the same time, so they always agree.
-
-Use the =-yaml= placeholders in Markdown front matter, so that GitHub and
-Markdown viewers can read it.  They add quotes only where YAML needs them.
-"Garden plans" is written as is.  "Budget: Q1", "#ideas", "Yes" and "2026"
-are quoted, because YAML would read them as an error, a comment, true and a
-number.  Tags that nvEmacs adds to front matter follow the same rule.
+An ordinary search does not look in the other =#+= lines or the rest of
+the front matter.  To search those fields, use =key:= and =meta:=, as
+explained under "Keys and values" in [[file:USAGE.org][USAGE.org]].
 
 
 ** Writing templates
+:PROPERTIES:
+:CUSTOM_ID: writing-templates
+:END:
 
-In both kinds of template, nvEmacs leaves any other ={word}= as written.
-={time:FORMAT}= uses the codes of Emacs's =format-time-string=, which are
-listed in the [[https://www.gnu.org/software/emacs/manual/html_node/elisp/Time-Parsing.html][Emacs Lisp manual]].
+If nvEmacs doesn't recognize a ={word}= in a template, it leaves the
+text as you wrote it.  In ={time:FORMAT}=, FORMAT uses the same codes as
+the =format-time-string= function in Emacs.  They are listed in the
+[[https://www.gnu.org/software/emacs/manual/html_node/elisp/Time-Parsing.html][Emacs Lisp manual]].
 
-The rest of a template follows the rules of its own format:
+Everything else depends on the kind of file you are writing:
 
-- *Org:* see "In-buffer Settings" and "Export Settings" in the
-  [[https://orgmode.org/manual/][Org manual]].
-- *Markdown:* the tool that reads your front matter (such as Pandoc,
-  Obsidian or a static site generator) sets its rules.  For example, see
-  Pandoc's [[https://pandoc.org/MANUAL.html#extension-yaml_metadata_block][YAML metadata blocks]].
+- *Org:* see "In-buffer Settings" and "Export Settings" in the [[https://orgmode.org/manual/][Org
+  manual]].
+- *Markdown:* the rules for front matter come from the program that will
+  read it, such as Pandoc, Obsidian or a static site generator.  As an
+  example, see [[https://pandoc.org/MANUAL.html#extension-yaml_metadata_block][YAML metadata blocks]] in the Pandoc manual.
 - *Other formats:* see the documentation for that format.
 
 
 ** If something looks wrong
+:PROPERTIES:
+:CUSTOM_ID: if-something-looks-wrong
+:END:
 
-- *The home page does not show your changes.*  Use
-  =M-x nvemacs-homepage-show=.  If that does not help, check that
-  =nvemacs-homepage-template= names your file and that the file is in your
-  templates folder.  If nvEmacs cannot find the template there or among its
-  own, it shows the last saved page.  If there is no saved page, a message
-  names the missing template.
-- *A placeholder was not filled in.*  Check its spelling, and that it is
-  for that kind of template.  For example, ={title}= works in a style but
-  not on the home page.
-- *A Markdown home page is mostly plain text.*  Open another file with the
-  same extension.  If it is not in a Markdown mode either, install and set
-  up one, and then use =M-x nvemacs-homepage-show=.  If it is, look in the
-  =*Messages*= buffer for an error from that mode.
-- *A style is not in the =C-c C-m= menu.*  Look under "Not offered" in the
-  menu, which says why.  Common reasons are a misspelled setting, an
-  extension that is not a note type, or a folder that is not inside a
-  watched folder.  If the default style has a problem, nvEmacs tells you
-  what it is and does not make the note.
+*** The home page doesn't show your changes
+
+Start with =M-x nvemacs-homepage-show=, which makes a new page.  If that
+doesn't help, check that =nvemacs-homepage-template= has the name of
+your file, and that the file is in your templates directory.
+
+If nvEmacs can't find the template in your directory or among its own,
+it shows the last page it saved.  If there isn't a saved page, a
+message names the missing template.
+
+*** A placeholder wasn't filled in
+
+Check its spelling, and make sure it belongs in that kind of template.
+For example, ={title}= works in a style but not on the home page.
+
+*** A Markdown home page is mostly plain text
+
+Open another file with the same extension to see whether Emacs uses a
+Markdown mode for it:
+
+- *If it doesn't,* install and set up a Markdown mode, and then use =M-x
+  nvemacs-homepage-show=.
+- *If it does,* look in the =*Messages*= buffer for an error from that
+  mode.
+
+*** A style isn't in the menu
+
+Press =C-c C-m= and look under "Not offered", which tells you what the
+problem is.  Common causes are a misspelled setting, an extension that
+isn't a note type, and a directory that isn't inside a watched
+directory.
+
+If there is a problem with your default style, nvEmacs tells you what
+it is and doesn't create the note.

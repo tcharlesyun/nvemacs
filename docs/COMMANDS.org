@@ -4,346 +4,524 @@
 #+Created:  2026-11-27-09:28:15
 #+Date:     [2026-11-27 Fri 09:28]
 #+STARTUP:  hidestars
+#+STARTUP:  showall
 #+STARTUP:  hidedrawers
 #+STARTUP:  oddeven
 #+OPTIONS:  padline:no
 
 
 * nvEmacs — Commands
+
+This page lists every nvEmacs command in two ways:
+
+- [[#part-1-commands-by-task][Part 1: Commands by task]] groups the commands that you would use
+  together.  It begins with the ones you will use every day and ends
+  with the ones you may never need.
+- [[#part-2-all-commands-from-a-to-z][Part 2: All commands from A to Z]] is for looking up a name you
+  already know.
+
+You can run any command by typing =M-x= and its name.  The names follow
+a pattern, =nvemacs-OBJECT-VERB=, so typing =M-x nvemacs-tags-= and
+pressing =TAB= lists the commands for tags.  Three of the objects are
+the parts of the nvEmacs window:
+
+- Searchbar: where you type
+- Notelist: the matching notes
+- Notecontent: the selected note
+
+*Keys work in the Searchbar and Notelist unless this page says
+otherwise.*  nvEmacs opens each note as a regular file in a buffer with
+the settings applicable to that filetype.  Therefore, keys in a note
+keep their usual meanings, apart from =C-c )= and =C-c C-]= (see [[#every-day][Every
+day]]).
+
+To learn what you can type in the Searchbar, see [[file:USAGE.org][USAGE.org]].
+
+
+** Part 1: Commands by task
 :PROPERTIES:
-:CUSTOM_ID: nvemacs-commands
+:CUSTOM_ID: part-1-commands-by-task
 :END:
 
-Command names are nvemacs-OBJECT-VERB, so M-x nvemacs-tags- TAB lists
-every tag command.  The objects are Notational Velocity's three areas —
-Searchbar, Notelist, Notecontent — plus note (a note file), layout,
-index, tags, keys, report, edits and homepage.
+| If you want to                          | Go to                            |
+|-----------------------------------------+----------------------------------|
+| Start, search, open a note and leave    | Every day                        |
+| Make a note                             | Create notes                     |
+| Change a note's file or tags            | Manage notes                     |
+| Change the order or the columns         | Sort the list and choose columns |
+| Change the layout, or see the home page | Change what is on the screen     |
+| Repeat an earlier search                | Return to earlier searches       |
+| Choose which notes nvEmacs searches     | Choose directories               |
+| Find a missing note, or fix a header    | Check the index and your notes   |
+| Get back edits after a crash            | Recover unsaved edits            |
+| See timings, or look up a mode          | Reports and modes                |
 
-See also: [[file:USAGE.org][USAGE.org]] and [[file:SETTINGS.org][SETTINGS.org]].
-
-
-** Keys in =*nvEmacs*=
+*** Every day
 :PROPERTIES:
-:CUSTOM_ID: keys-in-nvemacs
+:CUSTOM_ID: every-day
 :END:
 
-#+begin_example
-  RET          Open the selected note: in the Notecontent with the cursor
-               in it (or full frame in the list-only arrangement).  On an
-               empty Searchbar: start a new, untitled note.  When nothing
-               matches: create a note named after the search.
-  M-RET        Open the selected note in the whole frame, whatever the
-               arrangement (in a terminal, ESC RET also works).  On the
-               Searchbar it starts or creates a note as RET does.  F8 or
-               C-c ) brings back the layout it left; so does killing the
-               note.
-  TAB          Next row.                 (nvemacs-notelist-next)
-  S-TAB        Previous row, or back to the Searchbar.
-                                         (nvemacs-notelist-previous)
-  Up / Down    Move between the Searchbar and the rows, as in any
-  C-p / C-n    buffer.  The note under the cursor is previewed in the
-               Notecontent
-               after 0.2 s.
-  mouse-1      Select the clicked row (on release).  On a column heading:
-               sort by it; click again to reverse.
-  C-c ^        Sort: one key chooses the column.  The sorted column, or ^,
-               reverses it.              (nvemacs-notelist-sort-column)
-  C-c C-x C-c  Show or hide columns for this session: each key toggles
-               one, RET ends, C-g puts them back.
-                                         (nvemacs-notelist-column-toggle)
-  C-c C-c      Clear the search.         (nvemacs-searchbar-clear)
-  M-p / M-n    On the Searchbar only: the previous or next search from
-               the history.  (nvemacs-searchbar-history-previous, -next)
-  C-c C-n      New note titled with the search.  (nvemacs-note-new)
-  C-c C-m      New note in a style you pick.  (nvemacs-note-new-in-style)
-  C-c C-r      Rename the selected note.  (nvemacs-note-rename)
-  C-c C-w      Move it to another watched folder.  (nvemacs-note-move)
-  C-c C-x C-a  Move it to a folder nvEmacs does not watch.
-                                         (nvemacs-note-move-outside)
-  C-c C-l      Fit the tags column to the rows shown so far and redraw in
-               place; remembered for the next start.
-                                         (nvemacs-notelist-refresh)
-  C-c C-v      Cycle this frame's arrangement: auto -> side -> stacked ->
-               list -> auto.             (nvemacs-layout-cycle)
-  C-c C-g      Re-scan the watched folders now and search again.
-                                         (nvemacs-index-refresh)
-  C-c C-q      Edit the selected note's tags, as in Org.
-                                         (nvemacs-tags-edit)
-  C-c C-]      Exit nvEmacs: save and close the notes it opened, restore
-               the frame's earlier windows, stop watching the folders.
-               In one of several nvEmacs frames, leave only that frame.
-               Works in a note too.      (nvemacs-quit)
-#+end_example
+These are the only commands you need to get started.  Start nvEmacs,
+type until you see the note you want, move to it and press =RET=.  When
+you have finished with the note, press =F8= to return to the Searchbar.
 
-On the Searchbar you may type, use DEL, M-DEL, C-y (yank) and C-c C-c,
-and move with C-a, C-e, C-f, C-b, M-f, M-b and the arrow keys.  Other
-editing commands (C-d, C-k, C-w, M-d, C-t, case changes, undo) are
-refused with a message.  Result rows cannot be edited; notes are edited in
-their own buffers.
+| Key       | Command                       | What it does                                |
+|-----------+-------------------------------+---------------------------------------------|
+|           | =nvemacs=                       | Starts nvEmacs and shows your newest notes  |
+| =TAB=       | =nvemacs-notelist-next=         | Moves to the next note                      |
+| =S-TAB=     | =nvemacs-notelist-previous=     | Moves to the previous note or the Searchbar |
+| =mouse-1=   | =nvemacs-notelist-mouse-select= | Selects the note you click                  |
+| =RET=       | =nvemacs-note-open=             | Opens the selected note                     |
+| =M-RET=     | =nvemacs-note-open-full-frame=  | Opens it in the whole frame                 |
+| =C-c C-c=   | =nvemacs-searchbar-clear=       | Clears the search                           |
+| =F8=, =C-c )= | =nvemacs-searchbar-return=      | Returns to nvEmacs                          |
+| =C-c C-]=   | =nvemacs-quit=                  | Exits nvEmacs                               |
+|           | =nvemacs-usage=                 | Shows how to search, in the Notecontent     |
+|           | =nvemacs-version=               | Shows the version of nvEmacs                |
 
-While a row is selected, the Searchbar shows that note's title (its
-bold part).  Typing starts a new search; DEL, or moving back to the
-Searchbar, brings back what you had typed.
+**** Moving through the list
 
-Returning with F8 puts the cursor on the Searchbar with your search.
-With nothing typed, the Notecontent clears too.  The setting
-nvemacs-searchbar-return-shows can keep the note and show its title
-instead (see [[file:SETTINGS.org][SETTINGS.org]], Layout).
+The arrow keys, =C-n= and =C-p= also move between the Searchbar and the
+notes.  If you pause on a note for 0.2 seconds, it appears in the
+Notecontent.  The mouse selects a note when you release the button.
 
-Error messages name a file by its filename and the last 20 characters of
-its folder, to stay short: a.org <...one/notes/work/2026/>.  =*Messages*=
-(C-h e) always has the full path.
+The scroll bar, mouse wheel and trackpad move the Notelist without
+changing which note is selected, while the Searchbar stays at the top.
+If you have scrolled away from the Searchbar, click it to go back.
+"Scroll without losing your place" in [[file:GUIDE.org][GUIDE.org]] explains more.
 
-Scroll bar, wheel and trackpad move only the view; the selected note
-stays, and the Searchbar stays at the top.  Clicking it there goes back
-to it.  See [[file:GUIDE.org][GUIDE.org]], "The selected note and the view".
+**** What RET does
 
-** Keys in notes opened by nvEmacs (nvemacs-note-mode, " nv")
+=RET= is the key for both opening and creating notes, so what it does
+depends on where you are:
+
+| Where you are                          | What =RET= does                          |
+|----------------------------------------+----------------------------------------|
+| On a note in the Notelist              | Opens it with the cursor in the note   |
+| On the Searchbar, with nothing typed   | Starts a new note with no title        |
+| On the Searchbar, when nothing matches | Creates a note named after your search |
+
+Notes normally open in the Notecontent.  If only the Notelist is
+showing, the note takes over the whole frame.  If a search has
+parentheses or can't be read, =RET= doesn't create a note from it.  See
+"Boolean search" and "Dates" in [[file:USAGE.org][USAGE.org]].
+
+=M-RET= does the same things as =RET=, but it always uses the whole frame.
+To bring back the earlier layout, press =F8= or =C-c )=, or kill the
+note's buffer.  In a terminal, you can also press =ESC= and then =RET=.
+
+**** Returning and leaving
+
+We suggest binding =F8= to =nvemacs-searchbar-return= to quickly get back
+to nvEmacs; nvEmacs does not set this by default.  [[file:INSTALL.org][INSTALL.org]] shows
+how to set it (or choose another key).  In a note that nvEmacs opened,
+=C-c )= does the same thing.  =C-c C-]= exits nvEmacs.  Those are the only
+two keys that nvEmacs adds to your notes.
+
+When you return, the layout is restored, and the cursor is on the
+Searchbar with your search still there.  If you had not typed a
+search, the Notecontent is cleared too.  To keep the note and show its
+title instead, change =nvemacs-searchbar-return-shows= (see
+[[file:SETTINGS.org][SETTINGS.org]]).
+
+Exiting does more than leave the window.  nvEmacs saves your changes
+to the notes it opened and closes them, stops watching your
+directories, and restores the windows you had before.  If you have
+nvEmacs open in several frames, it leaves only the current one.
+
+**** Editing on the Searchbar
+
+You can type, delete with =DEL= and =M-DEL=, and paste with =C-y=.  To move
+around, use =C-a=, =C-e=, =C-f=, =C-b=, =M-f=, =M-b= or the arrow keys.  Other
+editing commands show a message and change nothing.  These include
+=C-d=, =C-k=, =C-w=, =M-d=, =C-t=, undo and the commands that change case.  You
+can't edit the rows in the Notelist: open a note to edit its text.
+
+When you select a note, its title replaces your search on the
+Searchbar.  In a long title, that is the part shown in bold in the
+Notelist.  You can start typing to begin a new search.  To bring your
+earlier search back, press =DEL= or move back to the Searchbar.
+
+*** Create notes
 :PROPERTIES:
-:CUSTOM_ID: keys-in-notes-opened-by-nvemacs-nvemacs-note-mode-nv
+:CUSTOM_ID: create-notes
 :END:
 
-#+begin_example
-  C-c )        Back to nvEmacs, restoring its layout.
-                                         (nvemacs-searchbar-return)
-  C-c C-]      Exit nvEmacs.             (nvemacs-quit)
-#+end_example
+The quickest way to create a note is to type its title on the
+Searchbar and press =RET= when nothing matches.  If some notes do match,
+use =C-c C-n= to create a new one anyway.
 
-Every other key in a note keeps its usual meaning.  In an Org note,
-C-c C-q is Org's own tag command.
+| Key     | Command                        | What it does                           |
+|---------+--------------------------------+----------------------------------------|
+| =C-c C-n= | =nvemacs-note-new=               | Creates a note titled with your search |
+| =C-c C-m= | =nvemacs-note-new-in-style=      | Lets you pick a style for the new note |
+|         | =nvemacs-note-style-default-set= | Chooses the style =RET= and =C-c C-n= use  |
 
-** Suggested global key (not bound by nvEmacs)
+If there is already a note with that filename, =C-c C-n= opens it
+instead.  A new note is saved only when you save it yourself or leave
+it after typing something.  If you close it without adding anything,
+nvEmacs does not keep it.
+
+A style sets a new note's filename, its directory and the text it
+starts with.  =C-c C-m= lists your styles with the default first, and
+shows the key for each one and the file it would create.  Press a
+style's key to create the note.  If there is a problem with a style
+file, the menu tells you what it is.  The default style is journal
+until you choose another, and nvEmacs remembers your choice in
+=settings.eld=.  See section "The data directory" in [[file:GUIDE.org][GUIDE.org]] for
+additional details.  [[file:TEMPLATES.org][TEMPLATES.org]] shows how to make your own styles.
+
+*** Manage notes
 :PROPERTIES:
-:CUSTOM_ID: suggested-global-key-not-bound-by-nvemacs
+:CUSTOM_ID: manage-notes
 :END:
 
-#+begin_example
-  F8           (global-set-key [f8] #'nvemacs-searchbar-return)
-               Go to nvEmacs from anywhere; from a note nvEmacs opened,
-               return with the layout restored.  nvEmacs must be loaded
-               first, with (require 'nvemacs) or use-package's :bind:
-               see INSTALL.org.
-#+end_example
+Select a note, then use one of these commands.  Renaming or moving a
+note does not change its text or date.
 
-** M-x commands
+| Key         | Command                   | What it does                                       |
+|-------------+---------------------------+----------------------------------------------------|
+| =C-c C-r=     | =nvemacs-note-rename=       | Renames the file                                   |
+| =C-c C-w=     | =nvemacs-note-move=         | Moves it to another watched directory              |
+| =C-c C-x C-a= | =nvemacs-note-move-outside= | Moves it to a directory that nvEmacs doesn't watch |
+|             | =nvemacs-note-delete=       | Moves it to the system Trash                       |
+| =C-c C-q=     | =nvemacs-tags-edit=         | Changes its tags                                   |
+|             | =nvemacs-tags-list=         | Lists every tag and how many notes have it         |
+
+nvEmacs asks before deleting a note or moving it to a directory it
+doesn't watch, because you won't be able to find the note with a
+search afterward.  If you delete a note that has unsaved edits,
+nvEmacs keeps those edits for 7 days in its =discarded/= directory.  See
+section "The data directory" in [[file:GUIDE.org][GUIDE.org]] for additional details.
+
+Type tags with commas between them.  nvEmacs suggests your existing
+tags as you type, and saves the tags in the format the note already
+uses.  The change is saved, and appears in searches, when you leave
+the note or select another one.  "Use tags" in [[file:GUIDE.org][GUIDE.org]] explains
+where each kind of note keeps its tags.
+
+*** Sort the list and choose columns
 :PROPERTIES:
-:CUSTOM_ID: m-x-commands
+:CUSTOM_ID: sort-the-list-and-choose-columns
 :END:
 
-Starting and leaving
+Two menus cover nearly everything here.  =C-c ^= sorts the Notelist, and
+=C-c C-x C-c= chooses its columns.
 
-#+begin_example
-  nvemacs                         Start nvEmacs in this frame: take it over
-                                  and show the newest notes.
-  nvemacs-searchbar-return        Return to nvEmacs from anywhere (F8,
-                                  C-c ) in notes).
-  nvemacs-quit                    Exit nvEmacs (C-c C-]).
-  nvemacs-version                 Show the version of nvEmacs.
-  nvemacs-usage                   Show USAGE.org, how to search, in the
-                                  Notecontent; the cursor stays on the
-                                  Searchbar.
-  nvemacs-homepage-show          Show the home page, up to date.  On the
-                                  page: RET opens a note, g refreshes,
-                                  q returns to the Searchbar.
-  nvemacs-homepage-open-link      Open the note whose title is at point (RET
-                                  on the home page).
-#+end_example
+| Key         | Command                        | What it does                            |
+|-------------+--------------------------------+-----------------------------------------|
+| =C-c ^=       | =nvemacs-notelist-sort-column=   | Opens the menu for sorting              |
+| =C-c ^ ^=     | =nvemacs-notelist-sort=          | Reverses the order                      |
+| =C-c C-x C-c= | =nvemacs-notelist-column-toggle= | Opens the menu for columns              |
+| =C-c C-l=     | =nvemacs-notelist-refresh=       | Fits the tags column to the notes shown |
+|             | =nvemacs-notelist-widths-set=    | Sets the width of the tags column       |
 
-Notes
+In the sort menu, press the key for a column.  To reverse the order,
+choose the same column again, or press =^=.  You can also click a column
+heading to sort by it, and click it again to reverse the order.
+nvEmacs remembers the order for next time.
 
-#+begin_example
-  nvemacs-note-open               Open the selected note (RET).
-  nvemacs-note-open-full-frame    Open it in the whole frame (M-RET).
-  nvemacs-note-new                Create a note titled TITLE in the default
-                                  style and open it (C-c C-n).  An
-                                  existing note of that name is opened
-                                  instead; nothing is written until you
-                                  save or leave it with something typed.
-                                  Closed as it started, it is not kept.
-  nvemacs-note-new-in-style       A menu of the styles, the default first,
-                                  each with its key and the file it would
-                                  make; a key creates the note, titled with
-                                  the search (C-c C-m).  Style files with a
-                                  problem are listed, with why.
-  nvemacs-note-style-default-set  Choose the style RET and C-c C-n use
-                                  (first: journal).  Kept in settings.eld.
-  nvemacs-note-rename             Rename the selected note's file (C-c C-r).
-                                  The text and date stay.  A new extension
-                                  must be a supported one, and is confirmed.
-  nvemacs-note-move               Move it to another watched folder
-                                  (C-c C-w).  The text and date stay.
-  nvemacs-note-move-outside       Move it to a folder nvEmacs does not watch
-                                  (C-c C-x C-a).  Asks first: the note leaves
-                                  the index.
-  nvemacs-note-delete             Move it to the system Trash, after asking.
-                                  Unsaved edits are kept for 7 days.
-#+end_example
+In the column menu, each key shows or hides a column.  Press =RET= when
+you are finished, or =C-g= to undo your changes.  The title always
+stays, and your changes last until you exit.  To change the columns
+that nvEmacs starts with, set =nvemacs-notelist-columns= (see
+[[file:SETTINGS.org][SETTINGS.org]]).
 
-Searchbar and Notelist
+The width that =C-c C-l= finds is normally used again the next time you
+start.  To choose a width yourself, use =M-x
+nvemacs-notelist-widths-set=, which keeps it in =settings.eld=.  After
+that, =C-c C-l= changes the width only until you exit.  To go back to a
+measured width, run the command again and leave the answer empty.  See
+section "The data directory" in [[file:GUIDE.org][GUIDE.org]] for details about
+=settings.eld=.
 
-#+begin_example
-  nvemacs-searchbar-clear         Clear the search (C-c C-c).
-  nvemacs-searchbar-history       Turn search history on or off.  Off asks,
-                                  then deletes the history file.
-  nvemacs-searchbar-history-list  Show past searches in place of the
-                                  Notelist.  Type to filter; on a row, RET
-                                  runs it and d deletes it.  C-c C-c
-                                  returns, from any line.
-  nvemacs-searchbar-history-previous   The previous search (M-p).
-  nvemacs-searchbar-history-next       The next search (M-n).
-  nvemacs-notelist-next           Next row (TAB).
-  nvemacs-notelist-previous       Previous row (S-TAB).
-  nvemacs-notelist-mouse-select   Select the clicked row (mouse-1).
-  nvemacs-notelist-refresh        Fit the tags column and redraw (C-c C-l).
-  nvemacs-notelist-widths-set     Set the tags column width yourself, kept
-                                  in settings.eld.  An empty answer measures
-                                  it again.
-#+end_example
+**** Commands for individual columns
 
-Sorting and columns
+There is also a command for each column, which is useful if you want
+to set up your own keys.  Run a sort command twice to reverse its
+order.  Titles and tags start from A to Z, and dates start with the
+newest.
 
-#+begin_example
-  nvemacs-notelist-sort           Reverse the current sort (C-c ^ ^).
-  nvemacs-notelist-sort-column    Choose a column from a menu (C-c ^).
-  nvemacs-notelist-sort-title     Sort by that column; run it again to
-  nvemacs-notelist-sort-tags      reverse.  Title and tags start A to Z, the
-  nvemacs-notelist-sort-created   dates newest first.  The sort is remembered
-  nvemacs-notelist-sort-added     between sessions.
-  nvemacs-notelist-sort-modified
-  nvemacs-notelist-column-toggle  Show or hide columns from a menu
-                                  (C-c C-x C-c), for this session.
-  nvemacs-notelist-column-tags-toggle      Show or hide that column for this
-  nvemacs-notelist-column-created-toggle   session.  The title is always
-  nvemacs-notelist-column-added-toggle     shown.
-  nvemacs-notelist-column-modified-toggle
-#+end_example
+| Column   | Sort by it                     | Show or hide it                         |
+|----------+--------------------------------+-----------------------------------------|
+| Title    | =nvemacs-notelist-sort-title=    | always shown                            |
+| Tags     | =nvemacs-notelist-sort-tags=     | =nvemacs-notelist-column-tags-toggle=     |
+| Created  | =nvemacs-notelist-sort-created=  | =nvemacs-notelist-column-created-toggle=  |
+| Added    | =nvemacs-notelist-sort-added=    | =nvemacs-notelist-column-added-toggle=    |
+| Modified | =nvemacs-notelist-sort-modified= | =nvemacs-notelist-column-modified-toggle= |
 
-Layout
-
-#+begin_example
-  nvemacs-layout-cycle            Cycle this frame's arrangement (C-c C-v).
-#+end_example
-
-Tags
-
-#+begin_example
-  nvemacs-tags-edit               Edit the selected note's file tags in the
-                                  minibuffer (comma-separated, with
-                                  completion).  In the form the note already
-                                  uses.  Written, and indexed, when you leave
-                                  the note or its row.
-  nvemacs-tags-list               List every tag with how many notes have it.
-#+end_example
-
-Unsaved edits
-
-#+begin_example
-  nvemacs-edits-recover           List edits left by a crash or forced quit.
-                                  In the list: d compare with the note,
-                                  RET use them, x discard them, g refresh.
-  nvemacs-edits-use               Put the edits on this line back into their
-                                  note, for you to review (RET or u).
-  nvemacs-edits-diff              Show how they differ from the note (d).
-  nvemacs-edits-discard           Discard them: they move to discarded/ for
-                                  7 days (x).
-#+end_example
-
-Index
-
-#+begin_example
-  nvemacs-index-refresh           Re-scan the watched folders now and search
-                                  again (C-c C-g).
-  nvemacs-index-reconcile         Re-scan the watched folders now (metadata
-                                  only) and re-index what changed.
-  nvemacs-index-rebuild           Delete the index and build it from every
-                                  note.  Added dates are kept (they live in
-                                  dates.eld).
-  nvemacs-index-skipped           List the notes that could not be indexed,
-                                  and why (too large, binary, not UTF-8).
-  nvemacs-index-folder-add        Watch another folder, with its subfolders.
-                                  A missing folder can be created; a large
-                                  one (20,000 files or more) asks first.
-                                  If the folder is watched without its
-                                  subfolders, this asks, then watches them.
-  nvemacs-index-folder-non-recursive-add
-                                  Watch another folder, without its
-                                  subfolders.  Folders inside it can be
-                                  added too.  If the folder is watched with
-                                  its subfolders, this asks, then stops
-                                  watching them; the files are not touched.
-  nvemacs-index-folder-remove     Stop watching a folder.  Its notes leave
-                                  the index; the files are not touched.
-                                  If new notes went there, they now go in
-                                  the first folder left.
-  nvemacs-index-folder-new-notes  Choose the watched folder new notes go
-                                  in (first: the first folder entered).
-                                  Not the docs folder, which is read-only.
-  nvemacs-index-comments          Turn comment search on or off.  It asks,
-                                  rebuilds the index, remembers the choice
-                                  and says which state it is now in.
-  nvemacs-index-malformed         Write and show malformed.org: notes whose
-                                  header needs attention, by problem, with
-                                  how to fix each.  It never edits them.
-#+end_example
-
-Keys
-
-#+begin_example
-  nvemacs-keys-list               List every key in the notes, with how many
-                                  notes use it and where (*nvEmacs keys*).
-#+end_example
-
-Reports (each opens =*nvEmacs report*=)
-
-#+begin_example
-  nvemacs-report-all              Every report below.
-  nvemacs-report-memory           Process size, Lisp heap, SQLite memory,
-                                  rows listed.
-  nvemacs-report-index            Index file, version, note count, table
-                                  sizes, skipped notes.
-  nvemacs-report-sync             Folder watches, queue, the last re-scan.
-  nvemacs-report-search           The last search: rows, first-row and total
-                                  time.
-  nvemacs-report-log              The measurement logs and their newest
-                                  records.
-#+end_example
-
-Modes
-
-#+begin_example
-  nvemacs-instrumentation         Global minor mode, on by default: log
-                                  startup, session and re-scan measurements
-                                  (see SETTINGS.org, Data and logs).
-  nvemacs-mode                    Major mode of *nvEmacs* (set by nvemacs).
-  nvemacs-note-mode               Minor mode in notes nvEmacs opened.
-  nvemacs-homepage-mode           Minor mode with the home page's keys.
-  nvemacs-homepage-md-mode        Major mode of a Markdown home page when
-                                  Emacs has no Markdown mode.  An Org page
-                                  uses org-mode.
-  nvemacs-edits-mode              Major mode of the list of unsaved edits.
-#+end_example
-
-** Search syntax
+*** Change what is on the screen
 :PROPERTIES:
-:CUSTOM_ID: search-syntax
+:CUSTOM_ID: change-what-is-on-the-screen
 :END:
 
-#+begin_example
-  whale ishmael     notes containing both, anywhere, as parts of words
-  my_note           only "my_note": % and _ are plain characters too
-  "blue whale"      that phrase, even across a line break
-  -whale            notes without "whale" ("-whale" is the literal text)
-  tag:work          notes with a tag starting with "work"
-  -tag:old          leave out notes with a tag starting with "old"
-  (whale OR shark)  either word: OR is capital, inside parentheses
-  key:notes         notes with a key whose name starts with "notes"
-  meta:whale        notes with "whale" in a key's value or a header comment
-  dir:work          notes in a folder starting with "work", and its subfolders
-  created:2026-11   notes created in November 2026 (also date:, added:,
-                    modified:)
-  "key:string"      the literal text, not a prefix
-#+end_example
+| Key     | Command                    | What it does                           |
+|---------+----------------------------+----------------------------------------|
+| =C-c C-v= | =nvemacs-layout-cycle=       | Switches to the next layout            |
+|         | =nvemacs-homepage-show=      | Updates the home page and shows it     |
+|         | =nvemacs-homepage-open-link= | Opens the home page link at the cursor |
 
-[[file:USAGE.org][USAGE.org]] has every form, with examples.  Case and accents are ignored.  In the default sort, title matches (the
-first 60 columns of a title) come first, then the other matches, each
-group newest first.  Any other sort orders every match by its column.
+=C-c C-v= goes through four layouts and then starts again.  The change
+affects only the current frame.
+
+| Layout  | What you see                                         |
+|---------+------------------------------------------------------|
+| auto    | The layout that nvEmacs chooses for the frame's size |
+| side    | The Notelist beside the Notecontent                  |
+| stacked | The Notelist above the Notecontent                   |
+| list    | The Notelist by itself                               |
+
+The home page has three keys of its own:
+
+| Key on the home page | What it does                 |
+|----------------------+------------------------------|
+| =RET=                  | Opens the note at the cursor |
+| =g=                    | Updates the page             |
+| =q=                    | Returns to the Searchbar     |
+
+*** Return to earlier searches
+:PROPERTIES:
+:CUSTOM_ID: return-to-earlier-searches
+:END:
+
+To repeat a recent search, press =M-p= on the Searchbar until it
+appears.  For an older one, open the full list.
+
+| Key | Command                            | What it does                   |
+|-----+------------------------------------+--------------------------------|
+| =M-p= | =nvemacs-searchbar-history-previous= | Shows the previous search      |
+| =M-n= | =nvemacs-searchbar-history-next=     | Shows the next search          |
+|     | =nvemacs-searchbar-history-list=     | Lists your earlier searches    |
+|     | =nvemacs-searchbar-history=          | Turns search history on or off |
+
+=M-p= and =M-n= work only on the Searchbar.  The full list temporarily
+replaces the Notelist, and you can type to narrow it down:
+
+| Key in the list | What it does                           |
+|-----------------+----------------------------------------|
+| ~RET~ on a row    | Runs that search                       |
+| ~d~ on a row      | Deletes it from the history            |
+| =C-c C-c=         | Returns to the Notelist, from anywhere |
+
+*Turning search history off deletes the saved searches.*  nvEmacs asks
+before it does this.  For more, see "Search history" in [[file:USAGE.org][USAGE.org]].
+
+*** Choose directories
+:PROPERTIES:
+:CUSTOM_ID: choose-directories
+:END:
+
+These commands change which directories nvEmacs watches.  They don't
+change or move the notes inside.  The first start asks for your
+directories, so you need these commands only if you want to change
+them later.
+
+| Command                                   | What it does                                    |
+|-------------------------------------------+-------------------------------------------------|
+| =nvemacs-index-directory-add=               | Watches a directory and its subdirectories      |
+| =nvemacs-index-directory-non-recursive-add= | Watches a directory without its subdirectories  |
+| =nvemacs-index-directory-remove=            | Stops watching a directory                      |
+| =nvemacs-index-directory-new-notes=         | Chooses the directory where new notes are saved |
+
+If you add a directory that doesn't exist, nvEmacs can create it.  It
+also asks before adding a directory with 20,000 files or more, and
+before switching a directory between being watched with and without
+its subdirectories.  If you leave out a directory's subdirectories,
+you can still add any of them separately.
+
+New notes are first saved in the first directory you entered.  If you
+stop watching the directory where they are saved, nvEmacs uses the
+first one left in its list.  You can't choose the nvEmacs docs
+directory, because it is read-only.
+
+If you set your directories in your init file, the commands for adding
+and removing them tell you to change them there.  "Choose your
+directories" in [[file:INSTALL.org][INSTALL.org]] explains both ways.
+
+*** Check the index and your notes
+:PROPERTIES:
+:CUSTOM_ID: check-the-index-and-your-notes
+:END:
+
+The index is what makes searches fast.  nvEmacs normally keeps it up
+to date for you.  If a note seems to be missing or out of date, try
+these steps in order:
+
+1. Press =C-c C-g= to check your directories for changes and search
+   again.
+2. Use =M-x nvemacs-index-skipped= to see whether the note was left out,
+   and why.  It may be too large, binary, or not saved as UTF-8.
+3. Use =M-x nvemacs-index-rebuild= to build the index again from every
+   note.  This can take a while if you have a large collection.  Your
+   notes and their Added dates are not affected.
+
+| Key     | Command                 | What it does                                    |
+|---------+-------------------------+-------------------------------------------------|
+| =C-c C-g= | =nvemacs-index-refresh=   | Checks the directories and searches again       |
+|         | =nvemacs-index-reconcile= | Checks the directories without searching again  |
+|         | =nvemacs-index-skipped=   | Lists notes that were left out, and why         |
+|         | =nvemacs-index-rebuild=   | Deletes the index and builds a new one          |
+|         | =nvemacs-index-comments=  | Turns searching in comments on or off           |
+|         | =nvemacs-index-malformed= | Lists notes whose headers need attention        |
+|         | =nvemacs-keys-list=       | Lists the keys in your notes and where they are |
+
+The two commands that check your directories compare details about the
+files, so they only need to read the notes that have changed.
+
+Turning comment search on or off means rebuilding the index, so
+nvEmacs asks first.  It remembers your choice and tells you whether
+comment search is now on or off.
+
+=M-x nvemacs-index-malformed= writes its list to =malformed.org=.  It
+groups the notes by problem and explains how to fix each one, but it
+never edits them.  See section "The data directory" in [[file:GUIDE.org][GUIDE.org]] for
+where this file is.
+
+In =M-x nvemacs-keys-list=, a key is a named field in a note, such as
+=#+Notes:=, and not a key on your keyboard.  The list opens in the
+=*nvEmacs keys*= buffer and shows how many notes use each one.
+
+Messages about a file show only its name and the last 20 characters of
+its directory, such as =a.org <...one/notes/work/2026/>=.  To see the
+full path, press =C-h e= to open the =*Messages*= buffer.
+
+*** Recover unsaved edits
+:PROPERTIES:
+:CUSTOM_ID: recover-unsaved-edits
+:END:
+
+If Emacs crashes or is forced to quit, nvEmacs tells you about any
+unsaved edits the next time it starts.  Use =M-x nvemacs-edits-recover=
+to list them, and then compare each one with its note before you
+decide what to do.  Nothing is written to a note until you choose to
+use its edits.
+
+| Key in the list | Command               | What it does                                    |
+|-----------------+-----------------------+-------------------------------------------------|
+|                 | =nvemacs-edits-recover= | Opens the list                                  |
+| =d=               | =nvemacs-edits-diff=    | Compares the edits with the note                |
+| =RET=, =u=          | =nvemacs-edits-use=     | Puts the edits in the note for you to review    |
+| =x=               | =nvemacs-edits-discard= | Discards the edits, but keeps a copy for 7 days |
+| =g=               | =nvemacs-edits-recover= | Updates the list                                |
+
+After you choose to use some edits, they are saved to the note's file
+when you leave the note.  Discarded edits are kept for 7 days in the
+=discarded/= directory, inside the nvEmacs data directory.  See sections
+"The data directory" and "Get back discarded edits" in [[file:GUIDE.org][GUIDE.org]] for
+additional details.
+
+*** Reports and modes
+:PROPERTIES:
+:CUSTOM_ID: reports-and-modes
+:END:
+
+You probably won't need these for everyday work.  The reports help
+when you are looking into a problem or measuring speed, and each one
+opens in the =*nvEmacs report*= buffer.  [[file:PERFORMANCE.org][PERFORMANCE.org]] shows how to
+use them to measure your own installation.
+
+| Command               | What it shows                                                      |
+|-----------------------+--------------------------------------------------------------------|
+| =nvemacs-report-all=    | All of the reports below                                           |
+| =nvemacs-report-search= | The last search: its rows, first-row time and total time           |
+| =nvemacs-report-index=  | The index: its file, version, notes, table sizes and skipped notes |
+| =nvemacs-report-sync=   | Watched directories, waiting changes and the last check            |
+| =nvemacs-report-memory= | The size of Emacs, Lisp and SQLite memory, and the rows listed     |
+| =nvemacs-report-log=    | The measurement logs and their newest entries                      |
+
+nvEmacs turns on most of its modes for you.  The only one you might
+want to change is =nvemacs-instrumentation=, which controls the
+measurement logs and is on by default.  [[file:SETTINGS.org][SETTINGS.org]] explains what the
+logs contain.
+
+| Mode                           | Where it is used                                       |
+|--------------------------------+--------------------------------------------------------|
+| =nvemacs-instrumentation=        | Everywhere: logs counts and timings                    |
+| =nvemacs-mode=                   | The Searchbar and Notelist                             |
+| =nvemacs-note-mode=              | Notes that nvEmacs shows, marked "nv" in the mode line |
+| =nvemacs-homepage-mode=          | The home page, for its keys                            |
+| =nvemacs-homepage-md-mode=       | A Markdown home page, if there is no Markdown mode     |
+| =nvemacs-searchbar-history-mode= | The list of earlier searches                           |
+| =nvemacs-edits-mode=             | The list of unsaved edits                              |
+
+
+** Part 2: All commands from A to Z
+:PROPERTIES:
+:CUSTOM_ID: part-2-all-commands-from-a-to-z
+:END:
+
+The keys work in the Searchbar and Notelist unless a note in
+parentheses says where they work.  =F8= works only if you set it up.
+The last column names the section of Part 1 that explains the command.
+
+| Command                                   | Key                              | Section                          |
+|-------------------------------------------+----------------------------------+----------------------------------|
+| =nvemacs=                                   |                                  | Every day                        |
+| =nvemacs-edits-diff=                        | ~d~ (edits list)                   | Recover unsaved edits            |
+| =nvemacs-edits-discard=                     | ~x~ (edits list)                   | Recover unsaved edits            |
+| =nvemacs-edits-mode=                        |                                  | Reports and modes                |
+| =nvemacs-edits-recover=                     | ~g~ (edits list)                   | Recover unsaved edits            |
+| =nvemacs-edits-use=                         | ~RET~, ~u~ (edits list)              | Recover unsaved edits            |
+| =nvemacs-homepage-md-mode=                  |                                  | Reports and modes                |
+| =nvemacs-homepage-mode=                     |                                  | Reports and modes                |
+| =nvemacs-homepage-open-link=                | ~RET~ (home page)                  | Change what is on the screen     |
+| =nvemacs-homepage-show=                     | ~g~ (home page)                    | Change what is on the screen     |
+| =nvemacs-index-comments=                    |                                  | Check the index and your notes   |
+| =nvemacs-index-directory-add=               |                                  | Choose directories               |
+| =nvemacs-index-directory-new-notes=         |                                  | Choose directories               |
+| =nvemacs-index-directory-non-recursive-add= |                                  | Choose directories               |
+| =nvemacs-index-directory-remove=            |                                  | Choose directories               |
+| =nvemacs-index-malformed=                   |                                  | Check the index and your notes   |
+| =nvemacs-index-rebuild=                     |                                  | Check the index and your notes   |
+| =nvemacs-index-reconcile=                   |                                  | Check the index and your notes   |
+| =nvemacs-index-refresh=                     | =C-c C-g=                          | Check the index and your notes   |
+| =nvemacs-index-skipped=                     |                                  | Check the index and your notes   |
+| =nvemacs-instrumentation=                   |                                  | Reports and modes                |
+| =nvemacs-keys-list=                         |                                  | Check the index and your notes   |
+| =nvemacs-layout-cycle=                      | =C-c C-v=                          | Change what is on the screen     |
+| =nvemacs-mode=                              |                                  | Reports and modes                |
+| =nvemacs-note-delete=                       |                                  | Manage notes                     |
+| =nvemacs-note-mode=                         |                                  | Reports and modes                |
+| =nvemacs-note-move=                         | =C-c C-w=                          | Manage notes                     |
+| =nvemacs-note-move-outside=                 | =C-c C-x C-a=                      | Manage notes                     |
+| =nvemacs-note-new=                          | =C-c C-n=                          | Create notes                     |
+| =nvemacs-note-new-in-style=                 | =C-c C-m=                          | Create notes                     |
+| =nvemacs-note-open=                         | =RET=                              | Every day                        |
+| =nvemacs-note-open-full-frame=              | =M-RET=                            | Every day                        |
+| =nvemacs-note-rename=                       | =C-c C-r=                          | Manage notes                     |
+| =nvemacs-note-style-default-set=            |                                  | Create notes                     |
+| =nvemacs-notelist-column-added-toggle=      |                                  | Sort the list and choose columns |
+| =nvemacs-notelist-column-created-toggle=    |                                  | Sort the list and choose columns |
+| =nvemacs-notelist-column-modified-toggle=   |                                  | Sort the list and choose columns |
+| =nvemacs-notelist-column-tags-toggle=       |                                  | Sort the list and choose columns |
+| =nvemacs-notelist-column-toggle=            | =C-c C-x C-c=                      | Sort the list and choose columns |
+| =nvemacs-notelist-mouse-select=             | =mouse-1=                          | Every day                        |
+| =nvemacs-notelist-next=                     | =TAB=                              | Every day                        |
+| =nvemacs-notelist-previous=                 | =S-TAB=                            | Every day                        |
+| =nvemacs-notelist-refresh=                  | =C-c C-l=                          | Sort the list and choose columns |
+| =nvemacs-notelist-sort=                     | =C-c ^ ^=                          | Sort the list and choose columns |
+| =nvemacs-notelist-sort-added=               |                                  | Sort the list and choose columns |
+| =nvemacs-notelist-sort-column=              | =C-c ^=                            | Sort the list and choose columns |
+| =nvemacs-notelist-sort-created=             |                                  | Sort the list and choose columns |
+| =nvemacs-notelist-sort-modified=            |                                  | Sort the list and choose columns |
+| =nvemacs-notelist-sort-tags=                |                                  | Sort the list and choose columns |
+| =nvemacs-notelist-sort-title=               |                                  | Sort the list and choose columns |
+| =nvemacs-notelist-widths-set=               |                                  | Sort the list and choose columns |
+| =nvemacs-quit=                              | ~C-c C-]~ (and notes)              | Every day                        |
+| =nvemacs-report-all=                        |                                  | Reports and modes                |
+| =nvemacs-report-index=                      |                                  | Reports and modes                |
+| =nvemacs-report-log=                        |                                  | Reports and modes                |
+| =nvemacs-report-memory=                     |                                  | Reports and modes                |
+| =nvemacs-report-search=                     |                                  | Reports and modes                |
+| =nvemacs-report-sync=                       |                                  | Reports and modes                |
+| =nvemacs-searchbar-clear=                   | =C-c C-c=                          | Every day                        |
+| =nvemacs-searchbar-history=                 |                                  | Return to earlier searches       |
+| =nvemacs-searchbar-history-list=            |                                  | Return to earlier searches       |
+| =nvemacs-searchbar-history-mode=            |                                  | Reports and modes                |
+| =nvemacs-searchbar-history-next=            | ~M-n~ (Searchbar)                  | Return to earlier searches       |
+| =nvemacs-searchbar-history-previous=        | ~M-p~ (Searchbar)                  | Return to earlier searches       |
+| =nvemacs-searchbar-return=                  | ~F8~, ~C-c )~ (notes), ~q~ (home page) | Every day                        |
+| =nvemacs-tags-edit=                         | =C-c C-q=                          | Manage notes                     |
+| =nvemacs-tags-list=                         |                                  | Manage notes                     |
+| =nvemacs-usage=                             |                                  | Every day                        |
+| =nvemacs-version=                           |                                  | Every day                        |

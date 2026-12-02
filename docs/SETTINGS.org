@@ -5,402 +5,822 @@
 #+Date:     [2026-11-27 Fri 09:28]
 #+STARTUP:  hidestars
 #+STARTUP:  showall
+#+STARTUP:  hidedrawers
 #+STARTUP:  oddeven
 #+OPTIONS:  padline:no
 
 
 * nvEmacs — Settings
+
+nvEmacs works without changing any settings.  When you do want to
+change something, start with the first part of this page, which has
+the most common changes ready to copy.  The second part explains every
+setting, beginning with the ones you are most likely to use, and the
+last part lists them all from A to Z.
+
+*Start here*
+- [[#how-to-change-a-setting][How to change a setting]]
+- [[#common-changes][Common changes]]
+- [[#how-nvemacs-remembers-your-choices][How nvEmacs remembers your choices]]
+
+*Settings by topic*
+- [[#directories-and-new-notes][Directories and new notes]]
+- [[#the-notelist][The Notelist]]
+- [[#layout-and-the-searchbar][Layout and the Searchbar]]
+- [[#home-page-and-templates][Home page and templates]]
+- [[#search-and-search-history][Search and search history]]
+- [[#titles-tags-and-file-types][Titles, tags and file types]]
+- [[#saving-and-updating][Saving and updating]]
+- [[#files-and-logs][Files and logs]]
+- [[#colors-and-fonts][Colors and fonts]]
+
+*Look up a name*
+- [[#all-settings-from-a-to-z][All settings from A to Z]]
+
+
+** How to change a setting
 :PROPERTIES:
-:CUSTOM_ID: nvemacs-settings
+:CUSTOM_ID: how-to-change-a-setting
 :END:
 
-Set these in your init file before M-x nvemacs, for example
+You can change settings in either of these ways:
 
-See also: [[file:COMMANDS.org][COMMANDS.org]] and [[file:USAGE.org][USAGE.org]]. 
+- *In your init file.*  Add a =setq= line, and make sure Emacs reads it
+  before you use =M-x nvemacs=.  The easiest way to do that is to
+  restart Emacs after you add the line.
+- *With Customize.*  Type =M-x customize-group=, press =RET=, enter =nvemacs=
+  and press =RET= again.
+
+You can set several things at once:
 
 #+begin_example
-    (setq nvemacs-watched-directories '("~/notes/" "~/journal/")
+    (setq nvemacs-default-arrangement 'side
           nvemacs-notelist-columns "title, tags, created, modified")
 #+end_example
 
-or with M-x customize-group RET nvemacs RET.  nvEmacs never writes your
-init file or custom-file.  Choices made with nvEmacs commands (the watched
-folders, a tags column width, comment search, search history) are kept in
-settings.eld in nvemacs-data-directory; a setting in your init file wins.
+In the examples on this page, =t= means yes or on.  Depending on the
+setting, =nil= means no, off or that no value has been set.
 
-** Notes and indexing
+
+** Common changes
 :PROPERTIES:
-:CUSTOM_ID: notes-and-indexing
+:CUSTOM_ID: common-changes
 :END:
 
-- =nvemacs-watched-directories= :: default nil
+Copy the line you want into your init file, and change the value if
+you need to.
 
-  Folders whose notes are indexed.  Leave it unset: nvEmacs asks at its
-  first start and keeps them in settings.eld, and M-x
-  nvemacs-index-folder-add and nvemacs-index-folder-remove change them.
-  Set here, this list wins, and those commands say to change it here.
-  To watch a folder without its subfolders, leave this unset and use
-  M-x nvemacs-index-folder-non-recursive-add.
+*** Show different columns
 
-- =nvemacs-watched-directories-recursive= :: default t
-
-  Also index notes in subfolders.  nil leaves out the subfolders of
-  every watched folder.  For only some of them, leave this at t and use
-  M-x nvemacs-index-folder-non-recursive-add.
-
-- =nvemacs-ignore-dir-regexp= :: default ="\\`\\."=
-
-  Subfolders whose name matches are skipped (default: hidden ones).
-
-- =nvemacs-import-extensions= :: default ("org" "md" "txt")
-
-  Which files are notes.
-
-- =nvemacs-import-max-size= :: default 10485760 (10 MB)
-
-  Larger notes are skipped and listed by M-x nvemacs-index-skipped.
-
-- =nvemacs-search-comments= :: default nil
-
-  Non-nil puts comments in a note's body into plain search: Org "# "
-  lines and comment blocks, Markdown =<!-- -->=.  A comment in an Org
-  header stays out either way.  M-x nvemacs-index-comments turns it on
-  or off, rebuilds the index and remembers the choice in state.eld.  That
-  choice then wins over this value.  Set here, a change needs an index
-  rebuild, which nvEmacs offers at its next start.
-
-** Titles and dates
-:PROPERTIES:
-:CUSTOM_ID: titles-and-dates
-:END:
-
-- =nvemacs-import-title-source= :: default auto
-
-  Where a title comes from.  auto: #+title: / front-matter title:, else
-  the filename, else the first heading (when the filename is only a
-  date), else the first line.  filename: always the filename.
-  first-line: always the first line.
-
-- =nvemacs-title-match-width= :: default 60
-
-  How many display columns of a title count as a TITLE match (and show
-  in bold), cut at a word.  It keeps title matches meaningful: a
-  paragraph-long "title" would make most of its words title matches,
-  which are listed first.  The rest of the title still matches as
-  ordinary text.  0 = the whole title.  Changing it rewrites only the
-  title part of the index, from the stored titles, at the next start or
-  search.
-
-- =nvemacs-filename-timestamp-regexp= :: default yyyy-mm-dd-HHhMMm-
-
-  Leading timestamp removed from filenames used as titles.
-
-Created dates (no setting): a note's own date, read only from its header
-(in Org, the lines before the first blank line) or front matter —
-Org #+created:, a :CREATED: property, #+date:; Markdown created:, date:.  Then
-a date at the start of the filename.  Otherwise its Added date, shown with
-a ~.  A date with no time zone is local wherever you are, and shows as
-written.  nvEmacs cannot do anything if an outside tool changes these keys.
-
-Added dates (no setting): the earlier of the file's creation and modified
-dates when nvEmacs first finds it, kept in nvemacs-dates-file.  It never
-moves later, and it follows the note through renames and moves.
-
-** Notelist (the result list)
-:PROPERTIES:
-:CUSTOM_ID: notelist-the-result-list
-:END:
-
-- =nvemacs-notelist-columns= :: default (title tags modified)
-
-  Which columns at launch, in which order.  A list of symbols or a
-  string: "modified, tags, title, added".  Names: title, tags, created,
-  added, modified.  The title is always shown.  C-c C-x C-c changes the
-  columns for the session.
-
-- =nvemacs-notelist-preview= :: default t
-
-  After the title, the note's text as one grey line (Notational
-  Velocity's "show note body previews").  nil: the title alone.
-
-- =nvemacs-notelist-title-min-width= :: default 20
-
-  Narrowest title column.  A narrower window first shrinks the tags
-  column, then drops tags, created, added, modified.
-
-- =nvemacs-notelist-tags-min-width= :: default 20
-
-  Narrowest tags column; with less room there is no tags column.
-
-- =nvemacs-notelist-tags-max-width= :: default 40
-
-  Widest the measured tags column may be; longer tags end in "…".
-  nil: no limit.
-
-- =nvemacs-notelist-remember-widths= :: default last
-
-  How the tags column width is kept between sessions:
-
-  #+begin_example
-    last   measured from the first screen, then saved when nvEmacs
-           closes and on C-c C-l, and used at the next start
-    never  measured from the first screen each time; nothing saved
-    user   a fixed width only (below), else measured each time
-  #+end_example
-
-  The width never changes by itself while you search.
-
-- =nvemacs-notelist-tags-width= :: default nil
-
-  A fixed tags width; set here, it wins over every other width.  Leave
-  it unset to have M-x nvemacs-notelist-widths-set keep a width in
-  settings.eld.  With a fixed width, C-c C-l lasts for the session only.
-
-- =nvemacs-show-selected-title= :: default t
-
-  Show the selected note's title on the Searchbar, as Notational
-  Velocity does.  Typing replaces it; DEL restores your search.
-
-- =nvemacs-grow-delay= :: default 0.5 (seconds)
-
-  The Notelist grows by a screenful each time Emacs has been idle this
-  much longer, while the cursor is in it, until every match is listed.
-  It also grows at once when the cursor nears the last row.  The complete
-  newest-first list is then kept, and clearing a later search puts it
-  back at once.  nil: one screenful.
-
-- =nvemacs-search-delay= :: default 0.1 (seconds)
-
-  Pause after the last keystroke before the search runs.
-
-** Layout
-:PROPERTIES:
-:CUSTOM_ID: layout
-:END:
-
-- =nvemacs-default-arrangement= :: default stacked
-
-  stacked (Searchbar, Notelist, Notecontent, top to bottom) or side
-  (Notelist beside Notecontent), when the frame fits it; else the
-  other, else the Notelist alone.  C-c C-v overrides it per frame.
-
-- =nvemacs-notelist-min-width= :: default 50   (columns, side by side)
-- =nvemacs-notelist-min-lines= :: default 10   (lines, stacked)
-- =nvemacs-notecontent-min-width= :: default 80   (columns, side by side)
-- =nvemacs-notecontent-min-lines= :: default 20   (lines, stacked)
-
-The smallest useful Notelist and Notecontent; they decide which
-arrangement fits the frame.
-
-- =nvemacs-preview-delay= :: default 0.2 (seconds)
-
-  Pause on a row before its note is shown in the Notecontent.
-
-- =nvemacs-return-layout= :: default rebuild
-
-  What returning to nvEmacs does when you rearranged its windows.
-  rebuild: restore nvEmacs's arrangement.  respect: keep your windows
-  and only show the Notelist.
-
-- =nvemacs-searchbar-return-shows= :: default typed
-
-  What the Searchbar shows when you return to nvEmacs (F8, C-c ) in
-  a note).
-
-  #+begin_example
-    typed           the search you typed; with nothing typed, the
-                    Notecontent clears too
-    typed-or-title  the search you typed; with nothing typed, the note
-                    stays selected and its title shows
-    title           the note stays selected and its title shows, even
-                    over a typed search, as in Notational Velocity
-  #+end_example
-
-  While a title shows, typing starts a new search and DEL brings back
-  the one you typed.
-
-** New notes
-:PROPERTIES:
-:CUSTOM_ID: new-notes
-:END:
-
-- =nvemacs-new-note-directory= :: default nil
-
-  Where new notes go.  nil = the folder chosen with M-x
-  nvemacs-index-folder-new-notes, else the first watched folder you
-  entered; never nvEmacs's docs folder.  Must be inside a watched
-  folder.  Set here, it wins, and that command says to change it here.
-
-- =nvemacs-template-directory= :: default the templates/ folder shipped with nvEmacs
-
-  Folder of your templates: the home page template, and styles/, whose
-  files are the styles of new notes.  A home page template not found
-  here is taken from the shipped ones; a styles/ folder here replaces
-  the shipped styles (journal.org, topic.org, markdown.md, blank.txt).  Use a folder
-  outside the watched folders, or a hidden subfolder, so templates are
-  not indexed.  See [[file:TEMPLATES.org][TEMPLATES.org]].
-
-  The default style is not a setting here: choose it with M-x
-  nvemacs-note-style-default-set, which keeps it in settings.eld.
-
-** Search history
-:PROPERTIES:
-:CUSTOM_ID: search-history
-:END:
-
-- =nvemacs-searchbar-history= :: default t (on while it is tested)
-
-  Record searches.  M-x nvemacs-searchbar-history turns it on or off and
-  remembers the choice in state.eld, which then wins over this value.
-  While it is off, the history file is deleted.
-
-- =nvemacs-searchbar-history-size= :: default 100
-
-  How many distinct searches are kept.  The oldest go first.
-
-- =nvemacs-searchbar-history-file= :: default =nil= = history.jsonl in the data directory
-
-  Where the history is kept.
-
-** Tags
-:PROPERTIES:
-:CUSTOM_ID: tags
-:END:
-
-- =nvemacs-tags-in-file-extensions= :: default ("org" "md")
-
-  Notes whose file tags live inside the note (#+filetags:, tags:).
-  Any other note keeps them in a sister file: foo.txt -> foo.txt.tags.
-
-** Home page
-:PROPERTIES:
-:CUSTOM_ID: home-page
-:END:
-
-- =nvemacs-homepage-show-at-start= :: default t
-
-  Show the home page when nvEmacs starts.  nil starts on "No note
-  selected"; M-x nvemacs-homepage-show still shows it.
-
-- =nvemacs-homepage-template= :: default "homepage.org"
-
-  The template: a file in nvemacs-template-directory, or a full path.
-  nvEmacs ships homepage.org and homepage.md; a name not found in your
-  folder is looked up among the shipped ones.  The default is Org, shown
-  in Org mode.
-
-  If you have a Markdown mode installed to render Markdown, you can use
-  the Markdown template.  nvEmacs doesn't explain Markdown itself, so
-  you'll need to know how to write it.  Without a Markdown mode, the page
-  is mostly plain text.  See [[file:TEMPLATES.org][TEMPLATES.org]].
-
-- =nvemacs-homepage-file= :: default =nil= = homepage.org in the data directory
-
-  The live page, which nvEmacs overwrites at exit, after an upgrade and
-  when the template changes.
-  With nil the extension follows the template.  Keep it out of the
-  watched folders, or it is indexed as a note.
-
-malformed.org (no setting) is written to nvemacs-data-directory and linked
-from the home page.  It lists notes whose header needs attention.
-
-** Keeping the index up to date
-:PROPERTIES:
-:CUSTOM_ID: keeping-the-index-up-to-date
-:END:
-
-- =nvemacs-reconcile-on-startup= :: default t
-
-  Re-scan the watched folders in the background when nvEmacs starts.
-
-- =nvemacs-sync-delay= :: default 1.0 (seconds)
-
-  Wait after a folder change before re-scanning; changes in between are
-  handled together.  The re-scan then waits until you pause typing
-  (0.5 s idle).  nvEmacs's own saves do not cause one; coming back to
-  the Notelist from a note does.
-
-- =nvemacs-sync-on-focus= :: default t
-
-  Re-scan when an Emacs frame regains focus (macOS folder watching
-  misses notes rewritten in place by other programs).
-
-- =nvemacs-sync-slice-ms= :: default 10
-
-  Longest stretch of background work (comparing the folders with the
-  index, indexing changed notes) before Emacs attends to your typing
-  again.  Listing one large folder is a single step: about 16-32 ms for
-  4,440 notes.
-
-- =nvemacs-auto-save-interval= :: default 3.0 (seconds)
-
-  Idle time before nvEmacs copies your edits to a private temp file.
-  This covers the notes it opened; a note you already had open when
-  nvEmacs showed it is yours to save.  The note's own file is written
-  when you save it, when the cursor leaves it, and when nvEmacs exits,
-  and only if its text changed.  A new value takes effect at the next
-  pause.  nil: no temp files, and nothing written on leaving or at
-  exit; closing a changed note, or Emacs, still offers to save it.
-
-** Data and logs
-:PROPERTIES:
-:CUSTOM_ID: data-and-logs
-:END:
-
-- =nvemacs-data-directory= :: default nvemacs/ in user-emacs-directory
-
-  Where nvEmacs keeps what it writes: index.sqlite, dates.eld,
-  state.eld, homepage.org, session-times.eld, pending/ and discarded/
-  (edits waiting or thrown away) and nvemacs-log/ (usually
-  ~/.emacs.d/nvemacs/).  Folders nvEmacs creates for these are readable
-  by you only, and so is every file it writes there: the index holds
-  the text of every note.
-
-- =nvemacs-index-file= :: default =nil= = index.sqlite in the data directory
-
-  The search index.  A cache: safe to delete; it is rebuilt.
-
-- =nvemacs-dates-file= :: default =nil= = dates.eld in the data directory
-
-  The Added date of every note.  Plain text, paths relative to their
-  watched folder, so it can be shared between machines (e.g. in
-  Dropbox).  Keep it: it cannot be rebuilt from the notes.
-
-- =nvemacs-state-file= :: default =nil= = state.eld in the data directory
-
-  Remembered values (the tags column width, the sort, the version and
-  the template that made the home page).  Safe to delete.
-
-- =nvemacs-instrumentation= :: default on (global minor mode)
-
-  Log each start, session and re-scan: counts and timings only, never
-  note text, searches or file names.  Turn it off with
-  (setq nvemacs-instrumentation nil) before nvemacs is loaded, or
-  M-x nvemacs-instrumentation.  M-x nvemacs-report-all shows the logs.
-
-- =nvemacs-log-directory= :: default =nil= = nvemacs-log/ in the data directory
-
-  Where the logs go: startup.jsonl, session.jsonl, sync.jsonl.
-
-- =nvemacs-log-max-bytes= :: default 10240
-
-  Largest size of each log; the oldest records are dropped.
-
-** Faces (M-x customize-group RET nvemacs RET)
-:PROPERTIES:
-:CUSTOM_ID: faces-m-x-customize-group-ret-nvemacs-ret
-:END:
+List the columns in the order you want.  You can use title, tags,
+created, added and modified.
 
 #+begin_example
-
-nvemacs-notelist-title     bold            the title's match part
-nvemacs-notelist-preview   inherits shadow the rest of a long title, the
-                                           preview, (untitled)
-nvemacs-tags               inherits shadow the tags column
-nvemacs-selected-title     inherits region a selected title on the
-                                           Searchbar
-nvemacs-homepage-heading   inherits bold   headings on a Markdown home page
-nvemacs-homepage-code      constant face   `code' on a Markdown home page
-                                           (both only without a Markdown
-                                           mode)
+    (setq nvemacs-notelist-columns "title, tags, created, modified")
 #+end_example
+
+*** Put the note beside the list
+
+By default, the Notecontent goes below the Notelist if the frame is
+large enough.  To put it beside the Notelist instead:
+
+#+begin_example
+    (setq nvemacs-default-arrangement 'side)
+#+end_example
+
+*** Hide the text after each title
+
+To show only titles in the Notelist, without the beginning of each
+note:
+
+#+begin_example
+    (setq nvemacs-notelist-preview nil)
+#+end_example
+
+*** Keep the note when you return to the Searchbar
+
+If you return to nvEmacs with no search typed, the Notecontent is
+normally cleared.  To keep the note and show its title instead:
+
+#+begin_example
+    (setq nvemacs-searchbar-return-shows 'typed-or-title)
+#+end_example
+
+*** Start without the home page
+
+#+begin_example
+    (setq nvemacs-homepage-show-at-start nil)
+#+end_example
+
+*** Use your own templates
+
+[[file:TEMPLATES.org][TEMPLATES.org]] explains how to set up this directory:
+
+#+begin_example
+    (setq nvemacs-template-directory "~/notes/.templates/")
+#+end_example
+
+*** Change something with a command
+
+For these, use a command instead of editing your init file.  nvEmacs
+remembers what you choose.
+
+| To change                          | Use                                                             |
+|------------------------------------+-----------------------------------------------------------------|
+| The watched directories            | =M-x nvemacs-index-directory-add=, =-non-recursive-add= and =-remove= |
+| Where new notes are saved          | =M-x nvemacs-index-directory-new-notes=                           |
+| The default style for new notes    | =M-x nvemacs-note-style-default-set=                              |
+| The width of the tags column       | =M-x nvemacs-notelist-widths-set=                                 |
+| Whether searches include comments  | =M-x nvemacs-index-comments=                                      |
+| Whether nvEmacs remembers searches | =M-x nvemacs-searchbar-history=                                   |
+
+
+** How nvEmacs remembers your choices
+:PROPERTIES:
+:CUSTOM_ID: how-nvemacs-remembers-your-choices
+:END:
+
+nvEmacs never changes your init file or custom file.  When you make a
+choice with one of the commands above, nvEmacs saves it in
+=settings.eld=, in its data directory.  See section "The data directory"
+in [[file:GUIDE.org][GUIDE.org]] for additional details.
+
+This means that you can have a value in your init file and also make a
+choice with a command.  Which one nvEmacs uses depends on the setting:
+
+| Setting                                                     | Which one nvEmacs uses |
+|-------------------------------------------------------------+------------------------|
+| Watched directories, new-notes directory, tags column width | Your init file         |
+| Comment search, search history                              | The command's choice   |
+
+For the settings in the first row, commands can't replace a value from
+your init file, so you need to change it there.  For those in the
+second row, nvEmacs uses your init file only until you make a choice
+with the command.  The default style is not a setting, so you can
+choose it only with its command.
+
+nvEmacs also remembers a few things for you, such as the order of the
+Notelist and the last width of the tags column.  These are in
+=state.eld=.
+
+
+** Directories and new notes
+:PROPERTIES:
+:CUSTOM_ID: directories-and-new-notes
+:END:
+
+These settings control which notes nvEmacs searches and where it saves
+new ones.  Most people use the commands instead, as described in
+"Choose your directories" in [[file:INSTALL.org][INSTALL.org]].
+
+*** nvemacs-watched-directories
+
+Default: =nil=
+
+The directories that contain your notes.  If you leave this unset,
+nvEmacs asks for your directories when you first start it, and you can
+change them with =M-x nvemacs-index-directory-add= and =M-x
+nvemacs-index-directory-remove=.
+
+If you set the directories here, nvEmacs uses this list, and those
+commands tell you to change it here.  If you want to leave out the
+subdirectories of just some directories, don't use this setting.  Use
+=M-x nvemacs-index-directory-non-recursive-add= instead.
+
+#+begin_example
+    (setq nvemacs-watched-directories '("~/notes/" "~/journal/"))
+#+end_example
+
+*** nvemacs-watched-directories-recursive
+
+Default: =t=
+
+Whether to include the subdirectories of your watched directories.  If
+you set this to =nil=, nvEmacs leaves out the subdirectories of *every*
+watched directory.  To leave them out for just some directories, keep
+this set to =t= and use =M-x nvemacs-index-directory-non-recursive-add=.
+
+*** nvemacs-new-note-directory
+
+Default: =nil=
+
+Where new notes are saved.  It must be inside a watched directory.  If
+you leave this unset, nvEmacs uses the directory you chose with =M-x
+nvemacs-index-directory-new-notes=.  If you haven't chosen one, it uses
+the first watched directory that you entered.  Notes are never saved
+in the nvEmacs docs directory.
+
+If you set the directory here, nvEmacs uses it, and the command tells
+you to change it here.
+
+
+** The Notelist
+:PROPERTIES:
+:CUSTOM_ID: the-notelist
+:END:
+
+*** nvemacs-notelist-columns
+
+Default: =(title tags modified)=
+
+Which columns to show when nvEmacs starts, and their order.  You can
+use title, tags, created, added and modified.  The title is always
+shown.  Use either a list or text with commas:
+
+#+begin_example
+    (setq nvemacs-notelist-columns '(title tags created))
+    (setq nvemacs-notelist-columns "modified, tags, title, added")
+#+end_example
+
+To change the columns until you exit nvEmacs, use =C-c C-x C-c=.
+
+*** nvemacs-notelist-preview
+
+Default: =t=
+
+Whether to show the beginning of each note in grey after its title.
+Notational Velocity calls these "note body previews".  With =nil=, the
+Notelist shows only the title.
+
+*** nvemacs-show-selected-title
+
+Default: =t=
+
+Whether the Searchbar shows the title of the selected note, as it does
+in Notational Velocity.  When you start typing, your new search
+replaces the title.  To bring back your earlier search, press =DEL=.
+
+*** nvemacs-notelist-title-min-width
+
+Default: =20=
+
+The smallest width of the title column.  If there isn't enough room,
+nvEmacs first makes the tags column narrower.  It then hides the other
+columns one at a time, in this order: tags, created, added, modified.
+
+*** nvemacs-notelist-tags-min-width
+
+Default: =20=
+
+The smallest width of the tags column.  If there is less room than
+this, nvEmacs hides the column.
+
+*** nvemacs-notelist-tags-max-width
+
+Default: =40=
+
+The largest width nvEmacs can choose when it measures the tags column.
+Longer lists of tags end with "…".  With =nil=, there is no limit.
+
+*** nvemacs-notelist-remember-widths
+
+Default: =last=
+
+How nvEmacs chooses the width of the tags column each time you start
+it.  The width never changes on its own while you search.
+
+| Value | What it does                                                                   |
+|-------+--------------------------------------------------------------------------------|
+| =last=  | Uses the width from last time, or measures the first screen if there isn't one |
+| =never= | Measures the first screen each time, and doesn't save the width                |
+| =user=  | Uses only a width you set, or measures the first screen if there isn't one     |
+
+With =last=, nvEmacs saves the width when you exit and when you press
+=C-c C-l=.
+
+*** nvemacs-notelist-tags-width
+
+Default: =nil=
+
+A set width for the tags column, which nvEmacs uses instead of any
+other width.  If you leave this unset, you can use =M-x
+nvemacs-notelist-widths-set= to choose a width, and nvEmacs saves it in
+=settings.eld=.  However you set the width, changing it with =C-c C-l=
+lasts only until you exit.
+
+
+** Layout and the Searchbar
+:PROPERTIES:
+:CUSTOM_ID: layout-and-the-searchbar
+:END:
+
+*** nvemacs-default-arrangement
+
+Default: =stacked=
+
+The layout that nvEmacs tries first:
+
+| Value   | What you see                                                |
+|---------+-------------------------------------------------------------|
+| =stacked= | The Searchbar, Notelist and Notecontent, from top to bottom |
+| =side=    | The Notelist with the Notecontent beside it                 |
+
+If that layout doesn't fit, nvEmacs tries the other one.  If neither
+fits, it shows only the Notelist.  To change the layout of one frame,
+use =C-c C-v=.
+
+*** nvemacs-searchbar-return-shows
+
+Default: =typed=
+
+What you see when you return to nvEmacs with =F8=, or with =C-c )= from a
+note.
+
+| Value          | If you typed a search                       | If you didn't                               |
+|----------------+---------------------------------------------+---------------------------------------------|
+| =typed=          | Your search                                 | Nothing, and the Notecontent is cleared     |
+| =typed-or-title= | Your search                                 | The title of the note, which stays selected |
+| =title=          | The title of the note, which stays selected | The title of the note, which stays selected |
+
+Notational Velocity works like =title=.  Whenever the Searchbar shows a
+title, you can start typing to begin a new search, or press =DEL= to
+bring back the search you typed.
+
+*** nvemacs-return-layout
+
+Default: =rebuild=
+
+What happens when you return to nvEmacs after moving its windows
+around.  =rebuild= puts back the nvEmacs layout.  =respect= leaves your
+windows as they are and just shows the Notelist.
+
+*** nvemacs-preview-delay
+
+Default: =0.2=
+
+How many seconds you need to pause on a row before its note appears in
+the Notecontent.
+
+*** Minimum sizes
+
+nvEmacs uses these sizes to decide which layout fits in the frame.
+They are the smallest sizes at which the Notelist and Notecontent are
+still useful.
+
+**** nvemacs-notelist-min-width
+
+Default: =50=
+
+The smallest width of the Notelist, in columns, when it is beside the
+Notecontent.
+
+**** nvemacs-notelist-min-lines
+
+Default: =10=
+
+The smallest height of the Notelist, in lines, when it is above the
+Notecontent.
+
+**** nvemacs-notecontent-min-width
+
+Default: =80=
+
+The smallest width of the Notecontent, in columns, when it is beside
+the Notelist.
+
+**** nvemacs-notecontent-min-lines
+
+Default: =20=
+
+The smallest height of the Notecontent, in lines, when it is below the
+Notelist.
+
+
+** Home page and templates
+:PROPERTIES:
+:CUSTOM_ID: home-page-and-templates
+:END:
+
+[[file:TEMPLATES.org][TEMPLATES.org]] explains how to use these settings to change the home
+page and new notes.
+
+*** nvemacs-homepage-show-at-start
+
+Default: =t=
+
+Whether to show the home page when nvEmacs starts.  With =nil=, the
+Notecontent says "No note selected" instead.  You can still use =M-x
+nvemacs-homepage-show= to see the page.
+
+*** nvemacs-template-directory
+
+Default: the =templates/= directory that comes with nvEmacs
+
+The directory for your own templates.  It can contain a home page
+template, and a =styles/= directory for new notes.  If you leave one of
+these out, nvEmacs uses its own.  If you include a =styles/= directory,
+it replaces *all* of the styles that come with nvEmacs: =journal.org=,
+=topic.org=, =markdown.md= and =blank.txt=.
+
+Use a directory outside your watched directories, or a hidden
+directory inside one.  Otherwise, your templates will be listed as
+notes.
+
+*** nvemacs-homepage-template
+
+Default: ="homepage.org"=
+
+The template for the home page.  You can use the name of a file in
+your templates directory, or a full path.  If the name isn't in your
+directory, nvEmacs looks for it among its own templates, =homepage.org=
+and =homepage.md=.
+
+The default page uses Org and is shown in Org mode.  If you have a
+Markdown mode installed to render Markdown, you can use the Markdown
+template instead.  nvEmacs doesn't explain Markdown itself, so you'll
+need to know how to write it.  Without a Markdown mode, the page is
+mostly plain text.
+
+*** nvemacs-homepage-file
+
+Default: =nil=
+
+Where to save the finished home page.  With =nil=, it goes in the data
+directory as =homepage.org=, or with the same extension as your
+template.  If you choose a different place, keep it outside your
+watched directories so that it isn't listed as a note.  See section
+"The data directory" in [[file:GUIDE.org][GUIDE.org]] for additional details.
+
+nvEmacs overwrites this file when you exit, after an upgrade and when
+the template changes.  To change the page, edit its template.
+
+
+** Search and search history
+:PROPERTIES:
+:CUSTOM_ID: search-and-search-history
+:END:
+
+*** nvemacs-search-delay
+
+Default: =0.1=
+
+How many seconds nvEmacs waits after your last keystroke before it
+searches.
+
+*** nvemacs-grow-delay
+
+Default: =0.5=
+
+How many seconds nvEmacs waits before adding another screenful to the
+Notelist.  While the cursor is in the Notelist, nvEmacs adds another
+screenful each time Emacs has been idle for this much longer, until it
+has listed every match.  It also adds more when you get close to the
+last row, without waiting.  With =nil=, the Notelist stays one screenful
+long.
+
+Once nvEmacs has listed all your notes with the newest first, it keeps
+that list so it can show it again as soon as you clear a search.
+
+*** nvemacs-search-comments
+
+Default: =nil=
+
+Whether searches for words include comments in the text of a note.
+These are lines that start with "# " and comment blocks in Org, or
+text between =<!--= and =-->= in Markdown.  Comments in an Org header are
+never included.
+
+The easiest way to change this is with =M-x nvemacs-index-comments=,
+which also rebuilds the index.  Your choice is saved in =settings.eld=,
+and nvEmacs then uses it instead of the value here.  If you change the
+value here instead, nvEmacs offers to rebuild the index the next time
+you start it.
+
+*** nvemacs-searchbar-history
+
+Default: =t=
+
+Whether nvEmacs remembers your searches.  It is on by default while
+the feature is being tested.  To turn it on or off, use =M-x
+nvemacs-searchbar-history=.  Your choice is saved in =settings.eld=, and
+nvEmacs then uses it instead of the value here.  *When history is off,
+nvEmacs deletes the history file.*
+
+*** nvemacs-searchbar-history-size
+
+Default: =100=
+
+How many different searches to keep.  When there are more than this,
+nvEmacs removes the oldest ones.
+
+*** nvemacs-searchbar-history-file
+
+Default: =nil=
+
+Where to save your search history.  With =nil=, it is saved as
+=history.jsonl= in the data directory.
+
+
+** Titles, tags and file types
+:PROPERTIES:
+:CUSTOM_ID: titles-tags-and-file-types
+:END:
+
+*** nvemacs-import-extensions
+
+Default: =("org" "md" "txt")=
+
+The types of files that nvEmacs treats as notes.
+
+*** nvemacs-import-max-size
+
+Default: =10485760=
+
+The largest note that nvEmacs can include, in bytes.  The default is
+10 MB.  To see which notes were skipped, use =M-x
+nvemacs-index-skipped=.
+
+*** nvemacs-ignore-dir-regexp
+
+Default: ="\\`\\."=
+
+A regular expression for the names of subdirectories to skip.  The
+default skips hidden directories, whose names start with a period.
+
+*** nvemacs-import-title-source
+
+Default: =auto=
+
+Where nvEmacs gets each note's title:
+
+| Value      | What nvEmacs uses                                                        |
+|------------+--------------------------------------------------------------------------|
+| =auto=       | The title in the note, or else the filename, first heading or first line |
+| =filename=   | Always the filename                                                      |
+| =first-line= | Always the first line                                                    |
+
+With =auto=, nvEmacs uses the first heading only when the filename is
+just a date.  "Where titles and dates come from" in [[file:GUIDE.org][GUIDE.org]]
+describes the full order.
+
+*** nvemacs-filename-timestamp-regexp
+
+Default: a pattern for =yyyy-mm-dd-HHhMMm-=
+
+A regular expression for the date and time at the beginning of a
+filename.  nvEmacs leaves this part out when it uses the filename as
+the title.
+
+*** nvemacs-title-match-width
+
+Default: =60=
+
+How much of a title counts as a title match, in columns.  This part is
+shown in bold and ends between words.  The rest is searched like
+ordinary text.  Use =0= to count the whole title.
+
+Title matches come first in the default order.  Without a limit, a
+title as long as a paragraph would put a note near the top for most of
+the words in it.
+
+If you change this, nvEmacs updates the title part of the index the
+next time you start it or search.  It uses the titles already in the
+index, so it doesn't need to read your notes again.
+
+*** nvemacs-tags-in-file-extensions
+
+Default: =("org" "md")=
+
+The types of notes that keep their tags inside the note, with
+=#+filetags:= or =tags:=.  For other types, nvEmacs keeps the tags in a
+separate file beside the note.  For example, the tags for =foo.txt= are
+in =foo.txt.tags=.
+
+
+** Saving and updating
+:PROPERTIES:
+:CUSTOM_ID: saving-and-updating
+:END:
+
+*** nvemacs-auto-save-interval
+
+Default: =3.0=
+
+How many seconds Emacs must be idle before nvEmacs copies your edits
+to a private temporary file.  A new value takes effect the next time
+you pause.  This applies only to notes that nvEmacs opened.  If a note
+was already open in Emacs, you need to save it yourself.
+
+nvEmacs changes the note's own file only if its text has changed.  It
+does this when you save the note, leave it or exit nvEmacs.
+
+*Be careful with =nil=.*  With this value, nvEmacs doesn't make temporary
+files, and it doesn't save your notes when you leave them or exit.
+Emacs still offers to save a changed note when you close the note or
+quit Emacs.
+
+*** nvemacs-reconcile-on-startup
+
+Default: =t=
+
+Whether nvEmacs checks your directories for changes in the background
+when it starts.
+
+*** nvemacs-sync-on-focus
+
+Default: =t=
+
+Whether nvEmacs checks your directories when you come back to an Emacs
+frame.  This matters on macOS, where watching a directory doesn't
+detect when another program rewrites an existing note.
+
+*** nvemacs-sync-delay
+
+Default: =1.0=
+
+How many seconds nvEmacs waits after a directory changes before
+checking it, so that it can handle several changes at once.  It then
+waits until you haven't typed for 0.5 seconds.
+
+nvEmacs doesn't check the directories when it saves a note itself, but
+it does check them when you return to the Notelist from a note.
+
+*** nvemacs-sync-slice-ms
+
+Default: =10=
+
+How long background work can continue before Emacs responds to your
+typing, in milliseconds.  This work includes comparing your
+directories with the index and adding notes that have changed.
+
+Listing the files in one large directory can't be divided into shorter
+steps.  For a directory with 4,440 notes, it takes about 16–32 ms.
+
+
+** Files and logs
+:PROPERTIES:
+:CUSTOM_ID: files-and-logs
+:END:
+
+"What nvEmacs writes, and where" in [[file:GUIDE.org][GUIDE.org]] describes these files
+and explains which ones you should keep.  If you leave a file or log
+directory set to =nil=, nvEmacs keeps it in the data directory.
+
+*** nvemacs-data-directory
+
+Default: =nvemacs/= in your Emacs directory, which is usually
+=~/.emacs.d/nvemacs/=
+
+The directory for everything nvEmacs saves, apart from your notes and
+any files that you move with the settings below.  See section "The
+data directory" in [[file:GUIDE.org][GUIDE.org]] for additional details.
+
+The index contains the text of all your notes.  For this reason, the
+directories that nvEmacs creates for these files, and the files it
+saves there, can be read only by you.
+
+*** nvemacs-settings-file
+
+Default: =nil=
+
+Where to save the choices you make with nvEmacs commands.  With =nil=,
+they are saved as =settings.eld=.  *Keep this file,* because it includes
+your watched directories.
+
+*** nvemacs-dates-file
+
+Default: =nil=
+
+Where to save the Added date of each note.  With =nil=, the dates are
+saved as =dates.eld=.  *Keep this file,* because the dates can't be worked
+out again from your notes.
+
+It is a plain text file, and its paths are relative to your watched
+directories.  This means that you can share it between computers, for
+example by keeping it in Dropbox.
+
+*** nvemacs-index-file
+
+Default: =nil=
+
+Where to save the search index.  With =nil=, it is saved as
+=index.sqlite=.  You can safely delete this file, because nvEmacs
+rebuilds it from your notes.
+
+*** nvemacs-state-file
+
+Default: =nil=
+
+Where to save what nvEmacs remembers on its own:
+
+- the order of the Notelist;
+- the last width of the tags column;
+- the nvEmacs version and the template used to make the home page.
+
+With =nil=, this is saved as =state.eld=, which is safe to delete.
+
+*** nvemacs-instrumentation
+
+Default: =t=
+
+Whether nvEmacs records how long it takes to start and to check your
+directories, along with measurements for each session.  The logs
+contain only counts and timings, never the text of your notes, your
+searches or your filenames.
+
+You can turn this off with =M-x nvemacs-instrumentation=.  You can also
+turn it off in your init file, but the line must come before nvEmacs
+is loaded:
+
+#+begin_example
+    (setq nvemacs-instrumentation nil)
+#+end_example
+
+To see the logs, use =M-x nvemacs-report-all=.
+
+*** nvemacs-log-directory
+
+Default: =nil=
+
+Where to save the logs, =startup.jsonl=, =session.jsonl= and =sync.jsonl=.
+With =nil=, they are saved in the =nvemacs-log/= directory.
+
+*** nvemacs-log-max-bytes
+
+Default: =10240=
+
+The largest size of each log, in bytes.  The default is 10 KB.  When a
+log reaches this size, nvEmacs removes its oldest entries.
+
+
+** Colors and fonts
+:PROPERTIES:
+:CUSTOM_ID: colors-and-fonts
+:END:
+
+Emacs calls these settings /faces/.  You can change them by typing =M-x
+customize-group=, pressing =RET=, entering =nvemacs= and pressing =RET=
+again.
+
+| Face                     | Default look                 | What it changes                                               |
+|--------------------------+------------------------------+---------------------------------------------------------------|
+| =nvemacs-notelist-title=   | Bold                         | The part of a title that counts as a title match              |
+| =nvemacs-notelist-preview= | Same as =shadow=               | The rest of a long title, the text after it, and "(untitled)" |
+| =nvemacs-tags=             | Same as =shadow=               | The tags column                                               |
+| =nvemacs-selected-title=   | Same as =region=               | A selected note's title on the Searchbar                      |
+| =nvemacs-history-gutter=   | Blue, to suit the background | The bar beside your search history                            |
+| =nvemacs-homepage-heading= | Same as =bold=                 | Headings on a Markdown home page                              |
+| =nvemacs-homepage-code=    | Same as a constant in code   | Code on a Markdown home page                                  |
+
+nvEmacs uses the last two only when Emacs doesn't have a Markdown
+mode.
+
+
+** All settings from A to Z
+:PROPERTIES:
+:CUSTOM_ID: all-settings-from-a-to-z
+:END:
+
+The last column names the section above that explains the setting.
+
+| Setting                               | Default               | Section                     |
+|---------------------------------------+-----------------------+-----------------------------|
+| =nvemacs-auto-save-interval=            | =3.0=                   | Saving and updating         |
+| =nvemacs-data-directory=                | =~/.emacs.d/nvemacs/=   | Files and logs              |
+| =nvemacs-dates-file=                    | =nil=                   | Files and logs              |
+| =nvemacs-default-arrangement=           | =stacked=               | Layout and the Searchbar    |
+| =nvemacs-filename-timestamp-regexp=     | =yyyy-mm-dd-HHhMMm-=    | Titles, tags and file types |
+| =nvemacs-grow-delay=                    | =0.5=                   | Search and search history   |
+| =nvemacs-homepage-file=                 | =nil=                   | Home page and templates     |
+| =nvemacs-homepage-show-at-start=        | =t=                     | Home page and templates     |
+| =nvemacs-homepage-template=             | ="homepage.org"=        | Home page and templates     |
+| =nvemacs-ignore-dir-regexp=             | ="\\`\\."=              | Titles, tags and file types |
+| =nvemacs-import-extensions=             | =("org" "md" "txt")=    | Titles, tags and file types |
+| =nvemacs-import-max-size=               | =10485760=              | Titles, tags and file types |
+| =nvemacs-import-title-source=           | =auto=                  | Titles, tags and file types |
+| =nvemacs-index-file=                    | =nil=                   | Files and logs              |
+| =nvemacs-instrumentation=               | =t=                     | Files and logs              |
+| =nvemacs-log-directory=                 | =nil=                   | Files and logs              |
+| =nvemacs-log-max-bytes=                 | =10240=                 | Files and logs              |
+| =nvemacs-new-note-directory=            | =nil=                   | Directories and new notes   |
+| =nvemacs-notecontent-min-lines=         | =20=                    | Layout and the Searchbar    |
+| =nvemacs-notecontent-min-width=         | =80=                    | Layout and the Searchbar    |
+| =nvemacs-notelist-columns=              | =(title tags modified)= | The Notelist                |
+| =nvemacs-notelist-min-lines=            | =10=                    | Layout and the Searchbar    |
+| =nvemacs-notelist-min-width=            | =50=                    | Layout and the Searchbar    |
+| =nvemacs-notelist-preview=              | =t=                     | The Notelist                |
+| =nvemacs-notelist-remember-widths=      | =last=                  | The Notelist                |
+| =nvemacs-notelist-tags-max-width=       | =40=                    | The Notelist                |
+| =nvemacs-notelist-tags-min-width=       | =20=                    | The Notelist                |
+| =nvemacs-notelist-tags-width=           | =nil=                   | The Notelist                |
+| =nvemacs-notelist-title-min-width=      | =20=                    | The Notelist                |
+| =nvemacs-preview-delay=                 | =0.2=                   | Layout and the Searchbar    |
+| =nvemacs-reconcile-on-startup=          | =t=                     | Saving and updating         |
+| =nvemacs-return-layout=                 | =rebuild=               | Layout and the Searchbar    |
+| =nvemacs-search-comments=               | =nil=                   | Search and search history   |
+| =nvemacs-search-delay=                  | =0.1=                   | Search and search history   |
+| =nvemacs-searchbar-history=             | =t=                     | Search and search history   |
+| =nvemacs-searchbar-history-file=        | =nil=                   | Search and search history   |
+| =nvemacs-searchbar-history-size=        | =100=                   | Search and search history   |
+| =nvemacs-searchbar-return-shows=        | =typed=                 | Layout and the Searchbar    |
+| =nvemacs-settings-file=                 | =nil=                   | Files and logs              |
+| =nvemacs-show-selected-title=           | =t=                     | The Notelist                |
+| =nvemacs-state-file=                    | =nil=                   | Files and logs              |
+| =nvemacs-sync-delay=                    | =1.0=                   | Saving and updating         |
+| =nvemacs-sync-on-focus=                 | =t=                     | Saving and updating         |
+| =nvemacs-sync-slice-ms=                 | =10=                    | Saving and updating         |
+| =nvemacs-tags-in-file-extensions=       | =("org" "md")=          | Titles, tags and file types |
+| =nvemacs-template-directory=            | nvEmacs's =templates/=  | Home page and templates     |
+| =nvemacs-title-match-width=             | =60=                    | Titles, tags and file types |
+| =nvemacs-watched-directories=           | =nil=                   | Directories and new notes   |
+| =nvemacs-watched-directories-recursive= | =t=                     | Directories and new notes   |

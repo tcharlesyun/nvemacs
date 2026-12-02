@@ -5,477 +5,703 @@
 #+Date:     [2026-11-27 Fri 09:28]
 #+STARTUP:  hidestars
 #+STARTUP:  showall
+#+STARTUP:  hidedrawers
 #+STARTUP:  oddeven
 #+OPTIONS:  padline:no
 
 
 * nvEmacs — Usage
 
-The core functionality of nvEmacs is the ability to quickly type
-search terms and see matching results.  To search, simply start typing
-in the Searchbar (the top line).  As you type, documents that contain
-the search terms will appear in the Notelist area immediately below
-the Searchbar.  Selecting a note in the Notelist (navigate with the
-keyboard or select with the mouse) opens the note in the Notecontent
-area.
+This page explains how to search your notes.  Most of the time, all
+you need to do is type a few words on the Searchbar, the top line of
+nvEmacs.  The matching notes appear in the Notelist as you type, and
+selecting one shows it in the Notecontent.
 
-See also: [[file:COMMANDS.org][COMMANDS.org]] and [[file:SETTINGS.org][SETTINGS.org]].
+The table below may be all you need.  After it, the page starts with
+simple searches and adds one idea at a time, so you can stop when you
+have what you need.  To open this page from nvEmacs, use =M-x
+nvemacs-usage=.
+
+*Search*
+- [[#searches-at-a-glance][Searches at a glance]]
+- [[#simple-search][Simple search]]
+- [[#boolean-search][Boolean search]]
+
+*Search by tag, directory, date or key*
+- [[#search-prefixes][Search prefixes]]
+- [[#directories][Directories]]
+- [[#dates][Dates]]
+- [[#keys-and-values][Keys and values]]
+
+*More about searching*
+- [[#search-history][Search history]]
+- [[#comments][Comments]]
+- [[#created-and-date][Created and Date]]
+- [[#malformed-notes][Malformed notes]]
+
+
+** Searches at a glance
+:PROPERTIES:
+:CUSTOM_ID: searches-at-a-glance
+:END:
+
+| Type this        | To find notes                                              |
+|------------------+------------------------------------------------------------|
+| =whale=            | with "whale", even inside a longer word                    |
+| =whale ishmael=    | with both, anywhere and in any order                       |
+| ="blue whale"=     | with that exact phrase                                     |
+| =whale -ishmael=   | with "whale" but not "ishmael"                             |
+| =(whale OR shark)= | with "whale", "shark" or both                              |
+| =tag:work=         | with a tag that starts with "work"                         |
+| =dir:work=         | in a directory whose name starts with "work", or inside it |
+| =created:2026-11=  | created in November 2026                                   |
+| =created:-30d=     | created in the last 30 days                                |
+| =key:notes=        | with a key whose name starts with "notes"                  |
+| =meta:whale=       | with "whale" in a key's value or a header comment          |
+
+You can combine these in one search.  For example, this finds notes
+that mention whales, have a tag starting with "work" and were created
+in 2026:
+
+#+begin_example
+    whale tag:work created:2026
+#+end_example
+
 
 ** Simple search
 :PROPERTIES:
 :CUSTOM_ID: simple-search
 :END:
 
-*** Words and phrases
+*** Words
 
-A space is interpreted as AND--a note must contain every word.  Plain
-words search a note's title and body.  They do not search its header,
-keys or comments.  Case and accents are ignored everywhere.
-
-#+begin_example
-  whale             notes containing "whale", also inside longer words
-  whale ishmael     notes containing both, anywhere, in any order
-  "blue whale"      that exact phrase, even when a line break splits it
-#+end_example
-
-*** Partial words
-
-nvEmacs has progressive matching.  It will match the beginning of
-partially typed words.
+Type a word to find it in the titles and text of your notes.  Add more
+words to narrow the results.  A space is interpreted as AND, so a note
+must contain every word, but the words can be in any order.
 
 #+begin_example
-  cap               matches cap, caps, captain, etc.
-  cap aha           would match CAPtain AHAb (and other strings)
-  "blue whal"       would match "BLUE WHAL"e
+    whale             notes containing "whale"
+    whale ishmael     notes containing both words
 #+end_example
 
-To leave words out, or to find one word or another, see Boolean search
-below.
+Capital letters and accents make no difference in any search.  Other
+characters, including =%= and =_=, match only themselves, so =my_note= does
+not find "my-note".
+
+Searches for words don't look in a note's header, keys or comments.
+To search the header and keys, see [[#keys-and-values][Keys and values]].  You can also
+choose to include [[#comments][Comments]].
+
+*** Parts of words
+
+You don't need to type a whole word.  nvEmacs finds your text anywhere
+in a word, not just at the beginning.
+
+#+begin_example
+    cap               matches cap, caps, captain and escape
+    tain              matches captain
+    cap aha           matches a note with CAPtain and AHAb
+#+end_example
+
+*** Phrases
+
+Use quotation marks to find words that are next to each other and in
+the same order.  nvEmacs finds the phrase even if it continues on the
+next line.  The phrase can also begin or end partway through a word.
+
+#+begin_example
+    "blue whale"      that phrase
+    "blue whal"       also finds "BLUE WHALe"
+#+end_example
+
+*** The order of the results
+
+By default, notes that match in the title come first, followed by the
+other matches.  Each group has the newest notes first.  Only the first
+60 columns of a title count as a title match, and the rest counts as
+ordinary text.  If you sort the Notelist another way, all the matches
+follow that order.
+
 
 ** Boolean search
 :PROPERTIES:
 :CUSTOM_ID: boolean-search
 :END:
 
-Boolean search combines words with AND, NOT and OR.
+A Boolean search lets you say which words must appear, which must not,
+and which are alternatives.
+
+| To say | Type                   | Example          |
+|--------+------------------------+------------------|
+| AND    | a space                | =whale ishmael=    |
+| NOT    | a minus sign           | =whale -ishmael=   |
+| OR     | ~OR~, inside parentheses | =(whale OR shark)= |
 
 *** AND
 
-AND is the space between words, as in simple search.  There is no AND
-keyword: a typed AND is searched as the word "and".
+There is no AND keyword, because the space between words already means
+AND.  If you type "and", nvEmacs searches for that word too.
 
 #+begin_example
-  whale ishmael     notes with both "whale" and "ishmael"
-  whale and ishmael notes with all three: whale, and, ishmael
+    whale ishmael         notes with both "whale" and "ishmael"
+    whale and ishmael     notes with all three words, including "and"
 #+end_example
+
+If you use a capital AND inside parentheses, as in =(whale AND shark)=,
+nvEmacs still searches for the word "and", but it also shows a
+warning.
 
 *** NOT
 
-NOT is a minus sign in front of a word, a quoted phrase, a search prefix or
-a group.  It leaves those notes out.
+Put a minus sign in front of something to leave out the notes that
+match it.  You can use it with a word, a phrase, a search prefix such
+as =tag:=, or a group.
 
 #+begin_example
-  -whale            notes without "whale"
-  -"blue whale"     notes without that phrase
-  whale -ishmael    notes with "whale" but not "ishmael"
-  -5                notes without "5"
-  -tag:old          notes without a tag starting with "old"
+    -whale                notes without "whale"
+    -"blue whale"         notes without that phrase
+    whale -ishmael        notes with "whale" but not "ishmael"
+    -5                    notes without "5"
+    -tag:old              notes without a tag starting with "old"
 #+end_example
 
-A word follows the same rule as plain search: -whale looks at the title and
-body, not the header, keys or comments.
-
-*** Text that starts with a hyphen
-
-The minus means NOT only at the start of a word, and only before a letter,
-digit, quote or opening parenthesis.  To search for text that starts with a
-hyphen, put it in quotes.  There is no backslash escape.
-
-#+begin_example
-  "-whale"          the text -whale
-  "-5"              the text -5
-  "-"               a hyphen
-  well-known        the text well-known: the hyphen is inside the word
-  --verbose         the text --verbose: another hyphen follows the first
-  ->                the text ->: a symbol follows the hyphen
-  -                 ignored while you are still typing
-#+end_example
-
-A lone minus is skipped while you type, so the Notelist shows what the rest
-of the search finds.  Return then opens nothing, and the echo area says
-what is missing.
+Just like an ordinary word, =-whale= looks only in the title and text.
+It does not look in the header, keys or comments.
 
 *** OR
 
-OR is a capital OR between the words of a group in parentheses.  OR
-searches *must* be placed in parentheses.
+To look for any of several things, put =OR= between them, *in capital
+letters and inside parentheses*.  Whatever you type outside the
+parentheses must also match.
 
 #+begin_example
-  (whale OR shark)          notes with "whale", "shark" or both
-  (whale OR shark) ocean    either one, and also "ocean"
-  ("blue whale" OR orca)    phrases too
-  (tag:work OR dir:work)    and every search prefix
-  -(whale OR shark)         notes with neither: the same as -whale -shark
+    (whale OR shark)          notes with "whale", "shark" or both
+    (whale OR shark) ocean    either one, and also "ocean"
+    ("blue whale" OR orca)    phrases work too
+    (tag:work OR dir:work)    and so does every search prefix
+    -(whale OR shark)         notes with neither: the same as -whale -shark
 #+end_example
 
-A lowercase or, and an OR outside parentheses, is searched as the word
-"or": this or that, this OR that, (this or that).
+In lowercase or outside parentheses, "or" is just another word to
+search for.  For example, =this or that=, =this OR that= and =(this or
+that)= all look for notes that contain all three words.
 
 *** Explicit groups
 
-Groups must be explicit.  A group is either all OR or all spaces, never
-both, so nothing depends on which one binds tighter:
+If you combine AND and OR, use another pair of parentheses to show
+what goes together.  Each group must use either =OR= or spaces, but not
+both, so there is only one way to read it.
 
 #+begin_example
-  (whale OR shark ocean)    not allowed: which two go together?
-  (whale OR (shark ocean))  whale, or shark with ocean
-  ((whale OR shark) ocean)  whale or shark, with ocean
+    (whale OR shark ocean)    not allowed: which two go together?
+    (whale OR (shark ocean))  whale, or shark with ocean
+    ((whale OR shark) ocean)  whale or shark, with ocean
 #+end_example
 
-A minus before a group of words joined by spaces is not allowed either:
+For the same reason, you can't put a minus sign in front of a group
+whose words are separated by spaces.  Choose the meaning you want
+instead:
 
 #+begin_example
-  -(whale shark)            not allowed: leave out both, or notes with both?
-  -whale -shark             leave out every note with either word
-  (-whale OR -shark)        leave out only the notes with both
+    -(whale shark)            not allowed: leave out either, or only both?
+    -whale -shark             leave out every note with either word
+    (-whale OR -shark)        leave out only the notes with both
 #+end_example
 
-*** Searches that cannot run, and warnings
+A minus sign inside an OR group is allowed, but nvEmacs warns you
+because the search usually matches almost every note.  For example,
+=(whale OR -shark)= includes every note without "shark".
 
-If a search can not run, the Notelist stays as it was, and the echo area
-contains a message explaining why.
+*** Hyphens as plain text
 
-Two kinds of search run, with a warning in the echo area:
+The minus sign means NOT only when it is at the start of a word and is
+followed by a letter, number, quotation mark or opening parenthesis.
+To find text that begins with a hyphen, put the text in quotation
+marks.  There is no backslash escape.
 
 #+begin_example
-  (whale OR -shark)         a minus inside OR matches almost every note:
-                            here, every note without "shark"
-  (whale AND shark)         AND is searched as the word "and"
+    "-whale"          the text -whale
+    "-5"              the text -5
+    "-"               a hyphen
+#+end_example
+
+You don't need quotation marks in these cases:
+
+#+begin_example
+    well-known        the hyphen is inside the word
+    --verbose         another hyphen follows the first
+    ->                a symbol follows the hyphen
 #+end_example
 
 *** Parentheses as plain text
 
-Parentheses group only at the edge of a word, so f(x) and :) are plain
-text.  A group left open runs to the end, so the Notelist narrows while you
-type, and a trailing OR waits for its next word.  Quotes make parentheses
-and OR plain text:
+Parentheses form a group only at the edge of a word, so you can type
+=f(x)= and =:)= as they are.  To search for other text that contains
+parentheses, use quotation marks.  Quotation marks also make =OR= an
+ordinary word.
 
 #+begin_example
-  "(1)"                     the text (1)
-  "(this OR that)"          that text, parentheses included
+    "(1)"                     the text (1)
+    "(this OR that)"          that text, parentheses included
 #+end_example
 
-*** Return and new notes
+*** While you are still typing
 
-With parentheses in the search, Return does not create a note when nothing
-matches: C-c C-n does, titled with the search.  Return opens nothing while
-the search has an empty group, such as -( with nothing after it yet.
+nvEmacs updates the Notelist as you type, even before the search is
+complete:
 
-Each of these messages ends with a pointer here.  M-x nvemacs-usage shows
-this file in the Notecontent, at this section after one of them.
+| If you have typed           | nvEmacs                                    |
+|-----------------------------+--------------------------------------------|
+| A minus sign on its own     | Ignores it for now                         |
+| An opening parenthesis      | Treats the rest of the search as the group |
+| An OR at the end of a group | Waits for the next word                    |
+
+If you press Return while the minus sign is still on its own, nothing
+opens and a message tells you what is missing.  The same is true if a
+group is still empty, such as =-(=.
+
+*** If a search doesn't work
+
+If nvEmacs can't run a search, it leaves the Notelist as it was and
+explains the problem in the echo area at the bottom of Emacs.  If the
+problem is with a Boolean search, the message also points to this
+section.  Type =M-x nvemacs-usage= after one of these messages to open
+the page here.
+
+*** Creating a note from a Boolean search
+
+If your search has parentheses and nothing matches, Return does not
+create a note.  If you do want a note with that title, press =C-c C-n=.
+
 
 ** Search prefixes
 :PROPERTIES:
 :CUSTOM_ID: search-prefixes
 :END:
 
-nvEmacs supports some specific keywords to search file metadata.
+A prefix tells nvEmacs to look at something other than the words in a
+note, such as its tags or directory.  Type the prefix and what you
+want to find, with no space between them.
+
+| Prefix    | What it searches                                       | Learn more      |
+|-----------+--------------------------------------------------------+-----------------|
+| =tag:=      | The start of a tag                                     | below           |
+| =dir:=      | A directory, and every directory inside it             | Directories     |
+| =created:=  | The note's Created date                                | Dates           |
+| =date:=     | The same as =created:=                                   | Dates           |
+| =added:=    | The Added date, from when nvEmacs first found the file | Dates           |
+| =modified:= | The date the file last changed                         | Dates           |
+| =key:=      | The start of a key's name                              | Keys and values |
+| =meta:=     | The value of any key, or a comment in the header       | Keys and values |
+
+*** Tags
+
+=tag:= is the simplest prefix, and it shows how the others work.  It
+matches the start of a tag, so the Notelist narrows as you type.  You
+can combine it with words and other prefixes, or put a minus sign in
+front to leave notes out.
 
 #+begin_example
-  tag:      a file tag, by the start of its name
-  key:      a key's name, by its start
-  meta:     the value of any key, or a comment in the header
-  dir:      a folder, and every folder inside it
-  created:  the note's Created date
-  date:     the same as created:
-  added:    the date nvEmacs first saw the file
-  modified: the date the file last changed
+    tag:work              notes with a tag starting with "work"
+    tag:work whale        those notes, if they also contain "whale"
+    -tag:old              leave out notes with a tag starting with "old"
 #+end_example
 
-Keys and values, Folders and Dates below describe each one.
+A minus sign works in the same way with every prefix.
 
-*** Leaving notes out
+*** If you haven't finished typing a prefix
 
-A minus before any prefix leaves those notes out, as -tag:old does.
-
-*** A prefix still being typed
-
-A prefix with nothing after it yet, such as tag:, is skipped while you
-type, so the Notelist shows what the rest of the search finds: every note,
-when tag: is all there is.  Return then opens nothing, and the echo area
-says what the prefix needs.
+nvEmacs ignores a prefix until you type something after it.  The
+Notelist shows what the rest of your search finds, or all your notes
+if there is nothing else.  If you press Return too soon, nothing opens
+and a message tells you what the prefix needs.
 
 #+begin_example
-  tag:              skipped: Return says "tag: needs a value, as in tag:work"
-  whale -dir:       notes with "whale"; Return says what dir: needs
+    tag:              ignored: Return says "tag: needs a value, as in tag:work"
+    whale -dir:       notes with "whale": Return says what dir: needs
 #+end_example
 
 *** Prefixes as plain text
 
-Any other word with a colon, such as http:, is plain text.  To search for
-text that looks like a prefix, put it in quotes:
+nvEmacs recognizes only the prefixes in the table, so you can type
+something like =http:= as usual.  To find text that looks like one of
+these prefixes, put it in quotation marks:
 
 #+begin_example
-  key:string        notes with a key whose name starts with "string"
-  "key:string"      notes containing the text key:string
-  "tag:"            notes containing the text tag:
+    key:string        notes with a key whose name starts with "string"
+    "key:string"      notes containing the text key:string
+    "tag:"            notes containing the text tag:
 #+end_example
 
-** Keys and values
+
+** Directories
 :PROPERTIES:
-:CUSTOM_ID: keys-and-values
+:CUSTOM_ID: directories
 :END:
 
-*** key: and meta:
-
-A key is a named field: #+Notes: in Org, or notes: in Markdown front matter.
-Every key is captured, including ones you invent.  M-x nvemacs-keys-list
-shows them all.
+Use =dir:= to find the notes in a directory and all its subdirectories,
+and add words to narrow the Notelist.  Capital letters make no
+difference.
 
 #+begin_example
-  key:notes         notes that have a key named Notes
-  meta:whale        notes with "whale" in any key's value
-  meta:"blue whale" notes with that phrase in any key's value
-  key:"date created"  a key name with a space in it
-  -key:draft        leave out notes that have a key named "draft"
-  -meta:whale       leave out notes with "whale" in a key's value
+    dir:work          a directory whose name starts with "work"
+    dir:work whale    notes with "whale" in those directories
+    -dir:archive      leave out notes in directories starting with "archive"
 #+end_example
 
-*** Combining the two
-
-Be careful when combining the two:
-
-#+begin_example
-  key:notes meta:whale
-#+end_example
-
-This finds notes that have a Notes key AND have "whale" in some value.  The
-whale may be in a different key, such as Author.  A search cannot be limited
-to the value of one key.
-
-*** Nested front matter
-
-Nested front matter is stored with dots, so author: followed by an indented
-name: is the key author.name.  key:author finds it, and each item of a list
-is its own value.
-
-*** Where keys are found
-
-key: finds org keys anywhere in a note, *except* inside source, example
-and export blocks.
-
-meta: finds their values wherever they are.
-
-** Folders
-:PROPERTIES:
-:CUSTOM_ID: folders
-:END:
-
-*** dir:
-
-dir: lists the notes in a folder, including its subfolders.  Words narrow
-the Notelist.  The folders are your watched folders and every folder inside
-them, except inside a folder watched without its subfolders.  Case is
-ignored.
-
-#+begin_example
-  dir:work          a folder whose name starts with "work"
-  dir:work/         the folder named exactly "work"
-  dir:work whale    notes with "whale" in those folders
-  dir:2026/work     a folder starting with "work" right inside "2026"
-  dir:notes/2026/   folders named "2026" right inside "notes"
-  -dir:archive      every note except those in such folders
-#+end_example
+This works with your watched directories and the directories inside
+them.  If you watch a directory without its subdirectories, the
+subdirectories are not included.
 
 *** Partial and whole names
 
-Without a trailing slash, the last part is the start of a name, and it
-matches only a watched folder or a folder inside one.  With a trailing
-slash, every part is a whole name, and the names may be anywhere in the
-folder's path, even above the watched folder.
+A slash at the end makes a difference:
 
-For example, with these watched folders:
+| What you type       | How nvEmacs matches it                        |
+|---------------------+-----------------------------------------------|
+| No slash at the end | The last part can be just the start of a name |
+| A slash at the end  | Every part must be a whole name               |
 
 #+begin_example
-  this/is/path/to/directory1
-  path/to/directory2
-  a/b/third
+    dir:work          a directory whose name starts with "work"
+    dir:work/         a directory named exactly "work"
+    dir:2026/work     a directory starting with "work" directly inside "2026"
+    dir:notes/2026/   a directory named "2026" directly inside "notes"
 #+end_example
 
+There is one more difference.  Without the slash, the last part must
+match a watched directory or a directory inside one.  With the slash,
+the names can be anywhere in the directory's path, even above the
+watched directory.
+
+For example, suppose these are your watched directories:
+
 #+begin_example
-  dir:direc         directory1 and directory2
-  dir:th            third, but not "this", which is above directory1
-  dir:b/thi         third
-  dir:path/to/      directory1 and directory2
-  dir:is/           directory1
+    this/is/path/to/directory1
+    path/to/directory2
+    a/b/third
+#+end_example
+
+These searches would find:
+
+#+begin_example
+    dir:direc         directory1 and directory2
+    dir:th            third, but not "this", which is above directory1
+    dir:b/thi         third
+    dir:path/to/      directory1 and directory2
+    dir:is/           directory1
 #+end_example
 
 *** One exact place
 
-To mean exactly one place, start with / or ~, and the path is matched from
-the start:
+If several directories have the same name, you can give the full path
+to the one you want.  Start it with =/= or =~=, and nvEmacs matches the
+path from the beginning.  If a name contains a space, put the path in
+quotation marks.
 
 #+begin_example
-  dir:~/path/to/    only directory2, if that is where it is
-  dir:"~/My Notes/" quotes for a name with a space
+    dir:~/path/to/    only directory2, if that is where it is
+    dir:"~/My Notes/" a directory with a space in its name
 #+end_example
+
 
 ** Dates
 :PROPERTIES:
 :CUSTOM_ID: dates
 :END:
 
-*** Dates and ranges
+You can search for any of a note's three dates.  =created:= and =date:=
+mean the same thing, and [[#created-and-date][Created and Date]] explains where that date
+comes from.  =added:= is the earlier of the file's creation and modified
+dates when nvEmacs first found it, and =modified:= is when the file last
+changed.
 
-created:, date:, added: and modified: take the same forms.  Both ends of a
-range are included, and a partial date means its whole span.
+The examples below use =created:=, but they work the same way with all
+four prefixes.
+
+*** A day, month or year
+
+Type as much of the date as you need.  A month or year includes every
+day in it.
 
 #+begin_example
-  created:2026                 all of 2026
-  created:2026-11              November 2026
-  created:2026-11-23           that day
-  created:2026-10..2026-12     October through December
-  created:2026-01-15..2026-02  January 15 through February 28
-  created:>=2026-01            January 2026 or later
-  created:<2026-01             before January 2026
-  created:-30d                 the last 30 days (also w, m, y)
-  created:2026-11~1m           one month either side: October through December
-  created:2026-01-15~15        15 days either side: Dec 31 through Jan 30
-  created:2027-01-01>1m        forward one month: Jan 1 through Feb 1, 2027
-  created:2027-01-01<1m        back one month: Dec 1, 2026 through Jan 1, 2027
-  -created:2026-11             leave out notes created in November 2026
+    created:2026                 all of 2026
+    created:2026-11              November 2026
+    created:2026-11-23           that day
+    -created:2026-11             leave out notes created in November 2026
 #+end_example
 
-*** Units, and dates that cannot be read
+*** Recent notes
 
-A number with no unit takes the date's precision: days for a full date,
-months for 2026-11 and years for 2026.  A date that cannot be read, such as
-created:2026-13 or date:2026-13, finds nothing, and the status line says
-why.  Return then opens nothing and makes no note, and the echo area says
-what the prefix needs.
+Type a minus sign and a number to search back from today.  Use =d= for
+days, =w= for weeks, =m= for months or =y= for years.
 
-** Created and Date
+#+begin_example
+    created:-30d                 the last 30 days
+#+end_example
+
+*** Between two dates
+
+Put =..= between two dates to search from one to the other.  Both dates
+are included, and you can use a month or year in place of a full date.
+You can also search from a date onward, or for everything before it.
+
+#+begin_example
+    created:2026-10..2026-12     October through December
+    created:2026-01-15..2026-02  January 15 through February 28
+    created:>=2026-01            January 2026 or later
+    created:<2026-01             before January 2026
+#+end_example
+
+*** Around a date
+
+If you know only roughly when you created a note, you can search
+around that date.  After the date, type a tilde (=~=) to search on both
+sides, ~>~ to search forward or ~<~ to search back.  Then type how far to
+go.
+
+#+begin_example
+    created:2026-11~1m           one month either side: October through December
+    created:2026-01-15~15        15 days either side: Dec 31 through Jan 30
+    created:2027-01-01>1m        forward one month: Jan 1 through Feb 1, 2027
+    created:2027-01-01<1m        back one month: Dec 1, 2026 through Jan 1, 2027
+#+end_example
+
+If you leave out the unit, nvEmacs chooses it from the date you typed.
+It uses days for a full date, months for a date such as 2026-11, and
+years for a date such as 2026.
+
+*** Dates that can't be read
+
+If nvEmacs can't read a date, such as =created:2026-13= or =date:2026-13=,
+the search finds nothing, and the status line tells you why.  Pressing
+Return doesn't open or create a note.  Instead, a message in the echo
+area tells you what the prefix needs.
+
+
+** Keys and values
 :PROPERTIES:
-:CUSTOM_ID: created-and-date
+:CUSTOM_ID: keys-and-values
 :END:
 
-A note's date comes from its header.  In Org, the header is the block of
-lines before the first blank line.  In Markdown, it is the front matter.
+A key is a named field in a note, and its value is what comes after
+the name.  For example, =#+Notes:= is a key in Org, and =notes:= is a key
+in Markdown front matter.  You can make up your own keys, and nvEmacs
+will include those too.  To see all the keys in your notes, use =M-x
+nvemacs-keys-list=.
 
-Created is used first, then Date.  nvEmacs writes new notes with both:
-
-#+begin_example
-  ,#+Created:  2026-11-23-10:30:45
-  ,#+Date:     [2026-11-23 Mon 10:30]
-#+end_example
-
-In Markdown:
-
-#+begin_example
-  created: 2026-11-23-10:30:45
-  date: 2026-11-23T10:30:45-05:00
-#+end_example
-
-Created is nvEmacs's own key.  Date is in the form Org or Markdown tools
-expect, and those tools may change it.  nvEmacs cannot do anything if an
-outside tool changes either key.
-
-A time zone offset is accepted but not required.  A date without one is
-local time wherever you are, and it shows and matches as written.
-
-** Comments
-:PROPERTIES:
-:CUSTOM_ID: comments
-:END:
-
-Comments are left out of plain search.  M-x nvemacs-index-comments turns
-comment search on or off.  It asks before rebuilding the index, remembers
-your choice and says which state it is now in.
+| To search for                 | Use   |
+|-------------------------------+-------|
+| Notes that have a certain key | =key:=  |
+| Text in the value of any key  | =meta:= |
 
 #+begin_example
-  Org        a line starting with "# ", or #+begin_comment to #+end_comment
-  Markdown   <!-- to -->, which may span lines
-  Text       no comments: every line is searched
+    key:notes           notes with a key whose name starts with "notes"
+    key:"date created"  a key name with a space in it
+    meta:whale          notes with "whale" in any key's value
+    meta:"blue whale"   notes with that phrase in any key's value
+    -key:draft          leave out notes with a key starting with "draft"
+    -meta:whale         leave out notes that meta:whale would find
 #+end_example
 
-A comment in an Org header is always header: meta: finds it, and plain
-search does not.  In Org, "* COMMENT" is an ordinary section.
+=meta:= also searches comments in a note's header.
+
+*** Combining the two
+
+*You can't search the value of just one key.*  If you use both prefixes,
+nvEmacs checks each one separately.  For example:
+
+#+begin_example
+    key:notes meta:whale
+#+end_example
+
+This finds notes that have a Notes key and also have "whale" in any
+value.  The word might be in a different key, such as Author.
+
+*** Where keys are found
+
+In Org notes, nvEmacs looks for keys throughout the note, *except*
+inside source, example and export blocks.  =key:= finds their names and
+=meta:= finds their values, wherever they are.
+
+In Markdown, front matter can have keys inside other keys.  nvEmacs
+joins their names with a dot, so if =name:= is indented under =author:=,
+the key is =author.name=.  You can find it with =key:author=.  If a key
+has a list, each item is a separate value.
+
 
 ** Search history
 :PROPERTIES:
 :CUSTOM_ID: search-history
 :END:
 
-nvEmacs records your searches so you can look back at them and run them
-again.  History is on for now, while it is being tested.  M-x
-nvemacs-searchbar-history turns it on or off, remembers the choice and says
-which state it is in.  Turning it off asks first, then deletes the history
-file.
+nvEmacs remembers your searches so you can use them again.  This
+feature is still being tested, and it is on by default for now.  To
+turn it off, use =M-x nvemacs-searchbar-history=.  *This also deletes
+your saved searches,* so nvEmacs asks you first.  Use the same command
+to turn history back on.  nvEmacs remembers your choice and tells you
+whether history is now on or off.
 
-*** The previous search
+*** Repeat a recent search
 
-#+begin_example
-  M-p          on the Searchbar: the previous search
-  M-n          on the Searchbar: the next one, then what you had typed
-#+end_example
+| Key | What it does on the Searchbar                         |
+|-----+-------------------------------------------------------|
+| =M-p= | Shows the previous search                             |
+| =M-n= | Shows the next search, and finally what you had typed |
 
 #+begin_quote
 M-p and M-n work only on the Searchbar.  On a result row, and in
 your notes, they keep their usual meaning.
 #+end_quote
 
-*** The history list
+*** Look through all your searches
 
-M-x nvemacs-searchbar-history-list shows past searches in place of the
-Notelist, newest first, with a colored bar down the left so it is not
-mistaken for your notes.  Type to filter them, with words, "quotes" and
--word as in search.  On a row, RET runs that search and d deletes it from
-the history.  C-c C-c returns to the Notelist from any line.  Each row
-shows the time, how many times it was run (x3), how it ended, and how many
-rows it showed.  A + after that number means more matches were still being
-found.
+=M-x nvemacs-searchbar-history-list= shows your searches in place of the
+Notelist, with the newest first.  A colored bar on the left helps you
+tell the two lists apart.  To narrow the list, type words, phrases in
+quotation marks, or words to leave out, such as =-word=.
+
+| Key              | What it does                |
+|------------------+-----------------------------|
+| ~RET~ on a row     | Runs that search            |
+| ~d~ on a row       | Deletes it from the history |
+| ~C-c C-c~ anywhere | Returns to the Notelist     |
+
+Each row shows when you ran the search, how many times you ran it
+(such as =x3=), how it ended and how many rows it showed.  A =+= after the
+number of rows means that nvEmacs was still finding matches.
 
 *** What counts as one search
 
-- Typing adds to the search in progress, however long you pause.
-- Deleting within a second of your last keystroke fixes a typo.
-- Deleting after a pause of a second or more starts a new search.
-- A search ends when you open a note, edit one, clear the Searchbar or
-  quit.  It is then written to the history.
-- Moving through rows, scrolling or resting on a note does not end it.
-- The title shown for a selected row is never recorded.
+You don't type a search all at once, so nvEmacs has to decide when one
+search ends and another begins:
 
-Running a search again moves it to the top and counts it, rather than adding
-a copy.  Searches differing only in case or spaces count as the same one.
-The history keeps the newest 100 distinct searches
-(nvemacs-searchbar-history-size).
+| What you do                                              | What it means              |
+|----------------------------------------------------------+----------------------------|
+| Type more, however long you pause                        | It's still the same search |
+| Delete text less than a second after your last keystroke | You're fixing a typo       |
+| Delete text after a pause of a second or more            | You're starting a new one  |
+| Move through the Notelist, scroll or pause on a note     | It's still the same search |
+| Open or edit a note, clear the Searchbar or quit         | The search is finished     |
+
+When a search is finished, nvEmacs saves it in the history.  It never
+saves the title that appears on the Searchbar when you select a note.
+
+If you repeat a search, nvEmacs moves it to the top and adds one to
+its count.  Searches are treated as the same if only their capital
+letters or spaces are different.  nvEmacs keeps the 100 most recent
+different searches, and you can change that number with
+=nvemacs-searchbar-history-size=.
 
 *** The history file
 
-The file is history.jsonl in nvemacs-data-directory, readable only by you,
-one search per line in JSON after a first line that describes it.  Two
-limits are worth knowing:
+Your searches are saved in =history.jsonl=, in the directory set by
+=nvemacs-data-directory=.  Only you can read the file.  Its first line
+describes the file, and each line after that is one search in JSON
+format.  See section "The data directory" in [[file:GUIDE.org][GUIDE.org]] for additional
+details.
 
-- Deleting the file does not guarantee the text is gone.  On a Mac,
-  overwriting usually writes new blocks, and snapshots, Time Machine or a
-  synced folder may keep copies.
-- Two Emacs sessions running nvEmacs share one file, and a search can
-  occasionally be lost.
+There are two things to keep in mind:
+
+- *Deleted searches might still be recoverable.*  When a file is
+  overwritten on a Mac, the new text is usually stored in a different
+  place on the disk.  Snapshots, Time Machine and synced directories
+  may also have older copies.
+- *If you use nvEmacs in two Emacs sessions at once,* they share the
+  same file, and a search may occasionally be lost.
+
+
+** Comments
+:PROPERTIES:
+:CUSTOM_ID: comments
+:END:
+
+Searches for words normally leave out comments.  To include them, use
+=M-x nvemacs-index-comments=, and use it again to leave them out.
+nvEmacs needs to rebuild the index each time, so it asks first.  It
+then remembers your choice and tells you whether comment search is on
+or off.
+
+What counts as a comment depends on the kind of note:
+
+| Kind of note | What counts as a comment                                                    |
+|--------------+-----------------------------------------------------------------------------|
+| Org          | A line starting with "# ", or a block from =#+begin_comment= to =#+end_comment= |
+| Markdown     | Text between =<!--= and =-->=, even if it covers several lines                  |
+| Plain text   | Nothing, so every line is searched                                          |
+
+Comments in an Org header are always part of the header.  You can find
+them with =meta:=, but not by searching for words, even if comment
+search is on.  A heading that starts with "* COMMENT" is treated as an
+ordinary section.
+
+
+** Created and Date
+:PROPERTIES:
+:CUSTOM_ID: created-and-date
+:END:
+
+Searches with =created:= or =date:= use the note's Created date.  nvEmacs
+looks for it in the note's header, which is everything before the
+first blank line in Org, or the front matter in Markdown.  It looks
+for a Created date first, and uses Date only if it doesn't find one.
+"Where titles and dates come from" in [[file:GUIDE.org][GUIDE.org]] gives the full order,
+including what happens when a note has neither.
+
+Every style that comes with nvEmacs, except blank, adds both dates to
+new notes.  They look like this in Org:
+
+#+begin_example
+    ,#+Created:  2026-11-23-10:30:45
+    ,#+Date:     [2026-11-23 Mon 10:30]
+#+end_example
+
+And like this in Markdown:
+
+#+begin_example
+    created: 2026-11-23-10:30:45
+    date: 2026-11-23T10:30:45-05:00
+#+end_example
+
+The two dates have different purposes.  Created is nvEmacs's own key.
+Date uses the format that other Org or Markdown programs expect, so
+those programs may change it.  nvEmacs can't prevent another program
+from changing either one.
+
+You can include a time zone, but you don't have to.  Without one, the
+date is treated as local time wherever you are.  It is shown, and
+matched in searches, just as it is written.
+
 
 ** Malformed notes
 :PROPERTIES:
 :CUSTOM_ID: malformed-notes
 :END:
 
-nvEmacs lists notes whose header needs attention in malformed.org, in
-nvemacs-data-directory.  The home page links to it, and
-M-x nvemacs-index-malformed writes and opens it.  Each section says what is
-wrong and how to fix it.  nvEmacs never edits those notes.
+If a date search misses a note, or a note's title looks wrong, there
+may be a problem with its header.  Use =M-x nvemacs-index-malformed= to
+list the notes that need attention.  The list explains each problem
+and how to fix it, but nvEmacs never edits these notes for you.
 
-- Title, Created, Date or file tags outside the header
-- More than one Title, Created or Date in the header
-- A Created or Date with no readable date in the note
-- A header with no Created or Date (listed as missing a date)
+The list includes notes with:
 
-Other keys can hold anything.  A misspelled #+Crated: is simply a key named
-Crated, so that note is listed as missing a date.
+- a Title, Created, Date or file tags outside the header;
+- more than one Title, Created or Date in the header;
+- a Created or Date in the note, but none with a date that nvEmacs can
+  read;
+- no Created or Date in the header, which are listed as missing a
+  date.
+
+Other keys can contain anything.  This means that nvEmacs can't tell
+when a key is misspelled.  If you type =#+Crated:= by mistake, it
+becomes a key named Crated, and the note is listed as missing a date.
+
+The command saves its list as =malformed.org= in the directory set by
+=nvemacs-data-directory=, and the home page has a link to it.  See
+section "The data directory" in [[file:GUIDE.org][GUIDE.org]] for additional details.
+
+
+** Where to go next
+
+- [[file:COMMANDS.org][COMMANDS.org]] lists every key and command.
+- [[file:SETTINGS.org][SETTINGS.org]] explains how to change the way searches work.

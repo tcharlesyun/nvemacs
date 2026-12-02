@@ -13,74 +13,96 @@
 
 Notational Velocity-style note search for Emacs.
 
-Type in one line; the notes that match appear underneath as you type,
-newest first; the selected note shows beside or below the Notelist.
-Press RET to open it, or, when nothing matches, to create a note named
-after what you typed.  Notes are ordinary files (Org, Markdown, plain
-text) in folders you choose.  nvEmacs is pure Emacs Lisp; the search
-index is a SQLite FTS5 trigram database that Emacs opens directly.
+Type a few words, and the notes that contain them appear below as you
+type, newest first.  The selected note shows in the Notecontent,
+beside or below the Notelist, so you can read it without opening it.
+Press =RET= to open it or, when nothing matches, to create a note titled
+with what you typed.  Your notes stay ordinary files, in Org, Markdown
+or plain text, in the directories you choose.
 
-M-x nvemacs-version shows the version you are running.
-
-Useful files:
-
-| filename                  | description                               |
-|---------------------------+-------------------------------------------|
-| [[file:docs/INSTALL.org][docs/INSTALL.org]]          | installing, upgrading and compiling       |
-| [[file:docs/GUIDE.org][docs/GUIDE.org]]            | how nvEmacs works, from the first start   |
-| [[file:docs/USAGE.org][docs/USAGE.org]]            | how to search, with examples              |
-| [[file:docs/COMMANDS.org][docs/COMMANDS.org]]         | keys and M-x commands                     |
-| [[file:docs/SETTINGS.org][docs/SETTINGS.org]]         | every setting, with its default           |
-| [[file:docs/TEMPLATES.org][docs/TEMPLATES.org]]        | changing the home page and new notes      |
-| [[file:docs/PERFORMANCE.org][docs/PERFORMANCE.org]]      | how nvEmacs handles large collections     |
-| [[file:docs/ACKNOWLEDGEMENTS.org][docs/ACKNOWLEDGEMENTS.org]] | the projects nvEmacs used for inspiration |
-| [[file:docs/LLM.org][docs/LLM.org]]              | how nvEmacs was made                      |
-| [[file:LICENSE.txt][LICENSE.txt]]               | the GNU General Public License, version 3 |
+nvEmacs is pure Emacs Lisp: it searches with a SQLite full-text index
+that Emacs opens directly, so it needs no other packages or servers.
 
 ** Requirements
 :PROPERTIES:
 :CUSTOM_ID: requirements
 :END:
 
-- Emacs 29.1 or later, built with SQLite support: (sqlite-available-p)
-  must return t.  Without it, M-x nvemacs stops with a message saying so.
-  SQLite must have the FTS5 trigram tokenizer (3.34+).
-- Developed and tested on GNU Emacs 31.1 (macOS), SQLite 3.54.1.  Earlier
-  Emacs versions are not tested yet.
-- No other packages or servers.  To read a file's creation date for the
-  Added column, nvEmacs runs the system's stat program on macOS, BSD and
-  Linux.  Without it, Added uses the file's modified date.
+nvEmacs needs Emacs 29.1 or later, built with support for SQLite.  To
+check yours, type =M-:=, enter =(sqlite-available-p)= and press =RET=.  If
+Emacs answers =t=, it has SQLite.  Without it, =M-x nvemacs= stops with a
+message that says so.  The SQLite inside Emacs must be 3.34 or later,
+because nvEmacs searches with its trigram tokenizer.
 
-** Installation
+nvEmacs is developed and tested on GNU Emacs 31.1 on macOS, with
+SQLite 3.54.1.  It hasn't been tested on earlier versions of Emacs
+yet.
+
+** Get started
 :PROPERTIES:
-:CUSTOM_ID: installing
+:CUSTOM_ID: get-started
 :END:
 
-Emacs 30 or later: put this in your init file (~/.emacs.d/init.el).
-The first time Emacs starts with it, use-package downloads nvEmacs from
-GitHub.
+These steps are for Emacs 30 or later.  For Emacs 29, or to install
+nvEmacs by hand, see section "Install nvEmacs" in [[file:docs/INSTALL.org][INSTALL.org]] for
+additional details.
 
-#+begin_example
-(use-package nvemacs
-  :vc (:url "https://github.com/tcharlesyun/nvemacs" :rev :newest)
-  :bind ("<f8>" . nvemacs-searchbar-return))     ; suggested
-#+end_example
+1. Add these lines to your init file, which is usually
+   =~/.emacs.d/init.el=, and restart Emacs.  The first time, Emacs
+   downloads nvEmacs from GitHub.
 
-[[file:docs/INSTALL.org][docs/INSTALL.org]] covers Emacs 29, installing by hand, watched folders,
-upgrading and compiling.
+   #+begin_example
+       (use-package nvemacs
+         :vc (:url "https://github.com/tcharlesyun/nvemacs" :rev :newest)
+         :bind ("<f8>" . nvemacs-searchbar-return))     ; suggested
+   #+end_example
 
-** TL;DR
+   The last line sets up =F8= to return to nvEmacs from anywhere in
+   Emacs.  We suggest =F8=, but you can choose another key.
 
-- M-x nvemacs
-- Enter a directory that has your plain text notes when prompted; new
-  notes go there too
-- Start typing to search for notes.  Notes matching the search appear
-  below.
-- Use arrow keys or the mouse to select a note from the Notelist.
-  Selected notes are opened in the Notecontent, beside or below the
-  Notelist
-- Select the note, edit (or not).
-- F8 returns to nvEmacs and an empty Searchbar.
+2. Type =M-x nvemacs=.  The first time, nvEmacs asks for the directories
+   that hold your notes, and new notes are saved in the first one you
+   enter.  nvEmacs also adds its own =docs/= directory, so you can
+   search its manual along with your notes.
+
+3. Type a word that appears in one of your notes.  The Notelist shows
+   the notes that match, and the Notecontent shows the selected one.
+   Use the arrow keys or the mouse to select another.
+
+4. Press =RET= to open the selected note and edit it.  When you have
+   finished, press =F8= or =C-c )= to return to the Searchbar.
+
+5. To create a note, press =C-c C-c= to clear the search, type a title
+   that no note matches and press =RET=.
+
+6. Press =C-c C-]= to leave nvEmacs.  It saves the notes it opened and
+   closes them.
+
+See section "Take a quick tour" in [[file:docs/GUIDE.org][GUIDE.org]] for additional details.
+
+** Learn more
+:PROPERTIES:
+:CUSTOM_ID: learn-more
+:END:
+
+The manual is in the =docs/= directory.  nvEmacs watches that directory,
+so you can also search the manual from nvEmacs.  Start at the top with
+GUIDE.org and work down through the list to learn more about the
+details of how nvEmacs can be used and how it works.
+
+| Page                 | What it covers                                    |
+|----------------------+---------------------------------------------------|
+| [[file:docs/GUIDE.org][GUIDE.org]]            | A tour, then everyday tasks and how nvEmacs works |
+| [[file:docs/INSTALL.org][INSTALL.org]]          | Other ways to install, upgrading and directories  |
+| [[file:docs/USAGE.org][USAGE.org]]            | How to search, with examples                      |
+| [[file:docs/COMMANDS.org][COMMANDS.org]]         | Every key and command, by task and from A to Z    |
+| [[file:docs/SETTINGS.org][SETTINGS.org]]         | Every setting, with its default                   |
+| [[file:docs/TEMPLATES.org][TEMPLATES.org]]        | Changing the home page and new notes              |
+| [[file:docs/PERFORMANCE.org][PERFORMANCE.org]]      | How nvEmacs handles large collections             |
+| [[file:docs/ACKNOWLEDGEMENTS.org][ACKNOWLEDGEMENTS.org]] | The projects that inspired nvEmacs                |
+| [[file:docs/LLM.org][LLM.org]]              | How nvEmacs was made                              |
+
+To see which version you are running, type =M-x nvemacs-version=.
 
 ** License
 :PROPERTIES:
@@ -89,14 +111,13 @@ upgrading and compiling.
 
 Copyright (C) 2026 T. Charles Yun
 
-nvEmacs is free software: you can redistribute it and/or modify it under
-the terms of the GNU General Public License as published by the Free
-Software Foundation, either version 3 of the License, or (at your
-option) any later version.  It is distributed in the hope that it will be
-useful, but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See [[file:LICENSE.txt][LICENSE.txt]] for
-the full license.
+nvEmacs is free software: you can redistribute it and/or modify it
+under the terms of the GNU General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your
+option) any later version.  It is distributed in the hope that it will
+be useful, but WITHOUT ANY WARRANTY; without even the implied warranty
+of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See
+[[file:LICENSE.txt][LICENSE.txt]] for the full license.
 
 No code from Notational Velocity (GPLv3) or Deft (BSD 3-clause) is
-included; both inspired the design.  See
-[[file:docs/ACKNOWLEDGEMENTS.org][docs/ACKNOWLEDGEMENTS.org]].
+included; both inspired the design.  See [[file:docs/ACKNOWLEDGEMENTS.org][docs/ACKNOWLEDGEMENTS.org]].

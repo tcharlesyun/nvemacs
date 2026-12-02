@@ -4,439 +4,805 @@
 #+Created:  2026-11-28-23:52:23
 #+Date:     [2026-11-28 Sat 23:52]
 #+STARTUP:  hidestars
+#+STARTUP:  showall
+#+STARTUP:  hidedrawers
 #+STARTUP:  oddeven
 #+OPTIONS:  padline:no
 
 
 * nvEmacs — Guide
 
-How nvEmacs works, from the first start to the files it writes.  See
-[[file:INSTALL.org][INSTALL.org]] to install it, [[file:USAGE.org][USAGE.org]] for searching,
-[[file:TEMPLATES.org][TEMPLATES.org]] to change the home page or new notes, and
-[[file:COMMANDS.org][COMMANDS.org]] for keys.
+This guide begins with a short tour that takes you from your first
+search to your first new note.  After that, each section covers one
+task, beginning with the most common.  The last part explains how
+nvEmacs works behind the scenes, and you can leave it until you need
+it.
 
-** Getting started
+If you haven't installed nvEmacs yet, start with [[file:INSTALL.org][INSTALL.org]].
+
+*Start here*
+- [[#take-a-quick-tour][Take a quick tour]]
+- [[#find-your-way-around][Find your way around]]
+
+*Everyday tasks*
+- [[#find-a-note][Find a note]]
+- [[#edit-a-note][Edit a note]]
+  - [[#get-back-discarded-edits][Get back discarded edits]]
+- [[#create-a-note][Create a note]]
+- [[#rename-move-or-delete-a-note][Rename, move or delete a note]]
+- [[#use-tags][Use tags]]
+- [[#sort-the-list-and-choose-its-columns][Sort the list and choose its columns]]
+- [[#scroll-without-losing-your-place][Scroll without losing your place]]
+- [[#use-the-home-page][Use the home page]]
+
+*How nvEmacs works*
+- [[#which-files-are-notes][Which files are notes]]
+- [[#where-titles-and-dates-come-from][Where titles and dates come from]]
+- [[#org-and-markdown][Org and Markdown]]
+- [[#what-nvemacs-writes-and-where][What nvEmacs writes, and where]]
+- [[#if-your-settings-cannot-be-read][If your settings cannot be read]]
+
+
+** Take a quick tour
 :PROPERTIES:
-:CUSTOM_ID: getting-started
+:CUSTOM_ID: take-a-quick-tour
 :END:
 
-M-x nvemacs.  The first start asks for your notes folder(s), then builds
-the index (a few seconds per few thousand notes); later starts open it at
-once and bring it up to date in the background.  Your notes folder holds
-your existing notes and is where new ones go.  nvEmacs's own docs/ folder
-is watched too, read-only, so this manual can be searched; M-x
-nvemacs-index-folder-remove stops watching it.
+The tour takes a few minutes.  You can use your own notes, or follow
+the first step to try nvEmacs on copies of them.
 
-To try nvEmacs without touching your own notes, create a test directory
-with a copy of some of your notes (e.g., ~/nvemacs-try/test-notes/)
-and give the trial its own data folder:
+*** Optional: use copies of your notes
+
+1. Make a directory for the trial, such as =~/nvemacs-try/test-notes/=,
+   and copy some of your notes into it.
+2. Give the trial its own data directory, so that everything nvEmacs
+   keeps for itself, such as its index and list of directories, stays
+   separate.  Add this line to your init file and restart Emacs.  If
+   you haven't started nvEmacs yet, you can instead select the line
+   and use =M-x eval-region=.
+
+   #+begin_example
+       (setq nvemacs-data-directory "~/nvemacs-try/data/")
+   #+end_example
+
+3. When nvEmacs asks for your notes directory, enter
+   =~/nvemacs-try/test-notes/=.
+
+When you are ready to use your own notes, delete that line and restart
+Emacs.  nvEmacs will then use its normal data directory and ask for
+your notes directory again.  [[#what-nvemacs-writes-and-where][What nvEmacs writes, and where]] describes
+the files in the data directory.
+
+*** 1. Start nvEmacs
+
+Type =M-x nvemacs=.  The first time, nvEmacs asks for the directories
+that hold your notes, and then it builds an index so that it can
+search them quickly.  This takes a few seconds for every few thousand
+notes.  From then on, nvEmacs opens the existing index right away and
+updates it in the background.
+
+New notes are saved in the first directory you enter.  nvEmacs also
+adds its own =docs/= directory, so you can search this manual along with
+your notes.  If you don't want it in your searches, use =M-x
+nvemacs-index-directory-remove=.
+
+*** 2. Find a note
+
+The cursor starts on the Searchbar, the line at the top.  Type a word
+that appears in one of your notes, and the Notelist below shows the
+notes that match.  Add another word to narrow the Notelist to notes
+that contain both.
+
+*** 3. Read it
+
+Press the down arrow to move to a note in the Notelist.  After a
+moment, its text appears in the Notecontent, so you can read it
+without opening it.  Move to another note to see that one instead.
+
+*** 4. Open it
+
+Press =RET= to move the cursor into the note, where you can edit it as
+you would any other file in Emacs.  Press =C-c )= to return to the
+Searchbar.  If you have set up =F8=, you can press that instead.
+
+*** 5. Create a note
+
+Press =C-c C-c= to clear the search.  Type a title that doesn't match
+any of your notes, and press =RET=.  nvEmacs opens a new note with that
+title, ready for you to start writing.
+
+*** 6. Leave nvEmacs
+
+Press =C-c C-]= to exit.  nvEmacs saves your changes to the notes it
+opened and closes those notes.  It also stops watching your
+directories and puts your windows back as they were.
+
+To start it again, type =M-x nvemacs= or press =F8=.  If you want to keep
+nvEmacs running while you work on something else, just switch to
+another buffer with =C-x b=.
+
+
+** Find your way around
+:PROPERTIES:
+:CUSTOM_ID: find-your-way-around
+:END:
+
+# TODO: add a screenshot of nvEmacs running with sample notes.
+
+nvEmacs has three areas, with the same roles as those in Notational
+Velocity:
+
+| Area        | What it is for                                    |
+|-------------+---------------------------------------------------|
+| Searchbar   | The top line, where you type your search          |
+| Notelist    | The matching notes, listed below the Searchbar    |
+| Notecontent | The selected note, where you can read and edit it |
+
+nvEmacs chooses whether the Notecontent goes beside the Notelist or
+below it, based on the size of the frame.  Press =C-c C-v= to try the
+other layouts.
+
+Each row of the Notelist begins with the note's title.  The first 60
+columns of the title are in bold.  Any remaining title and the
+beginning of the note follow in grey, and then come columns for
+details such as tags and dates.  The column headings are above the
+Searchbar.
+
+The mode line shows the status of the Notelist.  For example, "20 of
+4,782 Newest notes displayed" means there are more notes to load,
+while "12 shown · screen full · 6 ms" describes a search.
+
+*** Preview a note
+
+When you pause on a row, nvEmacs shows a /preview/ of the note in the
+Notecontent.  You can move to the row with the keyboard or click it.
+
+Some notes contain settings for Emacs, known as file-local variables.
+They are in a "Local Variables:" block or on a line with =-*-=.  In a
+preview, nvEmacs uses only the settings that Emacs knows are safe, so
+you don't have to answer any questions.  If there are others, Emacs
+asks about them in its usual way when you move the cursor into the
+note.
+
+
+** Find a note
+:PROPERTIES:
+:CUSTOM_ID: find-a-note
+:END:
+
+On the Searchbar, type the words you remember, in any order.  A note
+matches if it contains all of them, and each word can be part of a
+longer one, so "whal" finds "whale".  Capital letters and accents make
+no difference, and "eclair" also finds "Éclair".
+
+Otherwise, each character matches only itself.  For example, =my_note=
+does not find "my-note", and =100%= does not find "1000".  You can
+search in Korean, Chinese and Japanese, even for a single character.
+
+You can also search by tag.  Type =tag:work= to find notes with a tag
+that starts with "work", or =-tag:old= to leave out notes with a tag
+that starts with "old".  You can combine these with each other and
+with ordinary words.  [[file:USAGE.org][USAGE.org]] explains these and the other ways to
+search, including directories and dates.
+
+*** Which notes come first
+
+Normally, notes that match in their titles come first, followed by
+notes that match elsewhere.  The newest notes are at the top of each
+group.  If you choose a different order, the whole Notelist follows
+that order instead.
+
+Only the first 60 columns of a title count as a title match.  The rest
+is treated like ordinary text, so a very long title does not push
+other notes down the Notelist.  To change this width, use
+=nvemacs-title-match-width= (see [[file:SETTINGS.org][SETTINGS.org]]).
+
+*** How the list loads
+
+nvEmacs searches 0.1 seconds after you stop typing.  The first results
+usually appear within milliseconds, and more load while Emacs is idle
+or when you get close to the end of the Notelist.
+
+If you haven't typed a search, the Notelist starts with your newest
+notes.  While the cursor is in the Notelist, nvEmacs adds another
+screenful for every half second that you pause, until it has listed
+them all.  It keeps that complete list, so your notes reappear right
+away when you clear a search.
+
+
+** Edit a note
+:PROPERTIES:
+:CUSTOM_ID: edit-a-note
+:END:
+
+nvEmacs opens each note as a regular file in a buffer with the
+settings applicable to that filetype.  Therefore, you can edit it with
+your usual keys and commands.  nvEmacs adds only two keys: =C-c )=
+returns to nvEmacs, and =C-c C-]= exits it.
+
+When you edit a note that nvEmacs opened, you don't need to remember
+to save it.  nvEmacs saves your changes when you leave the note,
+either by moving to another window or buffer or by exiting nvEmacs.
+Using a prompt such as =M-x= or switching to another app does not count
+as leaving.
+
+You can also save at any time with =C-x C-s=.  In both cases, nvEmacs
+saves the file only if the text has changed.  If you make a change by
+accident and undo it, the note keeps its original date and its place
+in the Notelist.
+
+You can undo changes even after you leave a note, because nvEmacs
+keeps the notes you have edited open until you exit.  If you return to
+a note and undo all of your changes, its original date comes back too,
+unless you saved the note with =C-x C-s= in between.
+
+nvEmacs looks after only the notes that it opened itself.  Therefore,
+if a note was already open in Emacs before nvEmacs showed it, it stays
+open, and you need to save it yourself.  nvEmacs notices the change
+the next time you return to the Notelist.
+
+*** How your edits are protected
+
+Until your edits are saved to the note, nvEmacs keeps a copy of them
+in a private temporary file.  It updates the copy after you pause for
+3 seconds, and at least every 30 seconds.  It doesn't change the note
+itself.
+
+| If this happens                             | What nvEmacs does                           |
+|---------------------------------------------+---------------------------------------------|
+| Emacs crashes or is forced to quit          | Tells you about the edits at the next start |
+| You discard your edits                      | Keeps a copy for 7 days                     |
+| Another program changes or deletes the note | Keeps your edits and leaves the file alone  |
+
+- *After a crash,* use =M-x nvemacs-edits-recover= to list the edits.  You
+  can compare them with the note (=d=), use them (=RET=) or discard them
+  (=x=).
+- *To discard your edits,* use =M-x revert-buffer=.  You can also close
+  the note with =C-x k= or quit Emacs, and say that you don't want to
+  keep them when Emacs asks.  To get them back later, see [[#get-back-discarded-edits][Get back
+  discarded edits]].
+- *If the file was changed or deleted elsewhere,* nvEmacs tells you.
+  Use =C-x C-s= to save your version, or =M-x revert-buffer= to discard
+  it.
+
+*** Get back discarded edits
+:PROPERTIES:
+:CUSTOM_ID: get-back-discarded-edits
+:END:
+
+If you discard your edits and then change your mind, you can copy them
+back into the note.  There is no command for this, so you need to open
+the saved copy yourself.  nvEmacs keeps each copy for 7 days, and
+deletes it the next time you start nvEmacs after that.
+
+1. Open the =discarded/= directory, which is in [[#the-data-directory][the data directory]].
+   Each file is named with the date and time you discarded the edits,
+   followed by up to 40 characters of the note's name.  For example,
+   =2026-12-01-15h45m56-whale-953e40bc.eld= holds edits to =whale.org=.
+2. Open the file you want.  The first line is for nvEmacs, but it also
+   shows the full path of the note, after =:path=.  Everything below
+   that line is the text of the *whole note*, including your edits.
+3. Copy the text you need, and paste it into the note.  Leave out the
+   first line.
+
+If the note has changed since you discarded the edits, copy only the
+parts you need.  If you replace the whole note, you will lose its
+newer changes.  If you deleted the note, you can paste the text into a
+new one.
+
+
+** Create a note
+:PROPERTIES:
+:CUSTOM_ID: create-a-note
+:END:
+
+There are three quick ways to create a note:
+
+| To create                          | Do this                            |
+|------------------------------------+------------------------------------|
+| A note named after your search     | When nothing matches, press =RET=    |
+| The same, even if some notes match | Press =C-c C-n=                      |
+| A note with no title               | Clear the Searchbar, and press =RET= |
+
+New notes are saved in the first directory you entered, unless you
+choose a different one with =M-x nvemacs-index-directory-new-notes=.
+They are never saved in the nvEmacs docs directory.
+
+*** Choose a style
+
+A /style/ decides how a new note is named, where it is saved and what it
+contains to begin with.  Press =C-c C-m= to see your styles, with the
+default at the top.  The menu shows each style's key and the file it
+would create.  Press the key to create a note titled with your search,
+or press =C-g= or =q= to cancel.
+
+nvEmacs comes with four styles:
+
+| Style    | Key | The new note                                       |
+|----------+-----+----------------------------------------------------|
+| journal  | =j=   | Org, named by the time and title                   |
+| topic    | =t=   | Org, with the same text, named by the title        |
+| markdown | =m=   | Markdown front matter, named by the time and title |
+| blank    | =b=   | An empty text note, named by the title             |
+
+=RET= and =C-c C-n= use the default style.  This is journal until you
+choose another with =M-x nvemacs-note-style-default-set=.  Journal notes
+have names such as =yyyy-mm-dd-HHhMMm-Title.org=.
+
+Each style is a template that you can change, and you can also add
+your own.  [[file:TEMPLATES.org][TEMPLATES.org]] shows you how.  If there is a problem with a
+style file, you can find it under "Not offered" in the =C-c C-m= menu,
+along with the reason.
+
+*** When a new note is kept
+
+Nothing is saved until you save the note yourself or leave it after
+typing something.  This means you can start a note and change your
+mind:
+
+- *If you close it without adding anything,* it is not kept.  The same
+  applies if you type something and then undo it.  If nvEmacs already
+  saved the note when you left it, the file goes to the system Trash,
+  where you can still get it back, and the note leaves the Notelist.
+- *If you save it with =C-x C-s=,* it is always kept, even if you haven't
+  added anything.
+
+This only ever affects the file nvEmacs created for that new note.
+
+
+** Rename, move or delete a note
+:PROPERTIES:
+:CUSTOM_ID: rename-move-or-delete-a-note
+:END:
+
+Move the cursor to the note in the Notelist, and then use one of
+these:
+
+| To do this                                        | Use                     |
+|---------------------------------------------------+-------------------------|
+| Rename the file                                   | =C-c C-r=                 |
+| Move it to another watched directory              | =C-c C-w=                 |
+| Move it to a directory that nvEmacs doesn't watch | =C-c C-x C-a=             |
+| Move it to the system Trash                       | =M-x nvemacs-note-delete= |
+
+Renaming a note changes only its filename.  Its text and date stay the
+same, so it also keeps its place when the Notelist is sorted by date.
+If you don't type an extension, the note keeps the one it has.
+
+You can change the extension to =org=, =md= or =txt=, but nvEmacs asks
+first.  Each kind of file keeps its tags in a different place, so
+nvEmacs also warns you if the note's tags would no longer be read.  If
+you change the extension back, the tags work again.
+
+nvEmacs asks before deleting a note.  It also asks before moving one
+to a directory that it doesn't watch, because the note will no longer
+appear in your searches.
+
+When you rename, move or delete a note, its =.tags= file goes with it if
+it has one.  If you rename or move a note, nvEmacs saves any waiting
+edits first.  If you delete it, those edits are kept for 7 days
+instead (see [[#get-back-discarded-edits][Get back discarded edits]]).  If you opened the note
+outside nvEmacs and have unsaved edits, save or revert them before you
+rename, move or delete it.
+
+
+** Use tags
+:PROPERTIES:
+:CUSTOM_ID: use-tags
+:END:
+
+Tags let you group notes that are in different directories.  To change
+a note's tags, select it in the Notelist and press =C-c C-q=, or use =M-x
+nvemacs-tags-edit=.  Separate the tags with commas.  To see all your
+tags and the number of notes that use each one, use =M-x
+nvemacs-tags-list=.
+
+Changing tags is the same as editing the note.  nvEmacs saves the
+change when you leave the note or, if you are in the Notelist, when
+you move to another row.  If you add a tag and then remove it again,
+the note is left as it was.
+
+Tags keep their capital letters, but searches ignore them.  Spaces and
+punctuation in a tag become =_=.
+
+*** Where tags are kept
+
+nvEmacs uses the usual place for each kind of note, so other programs
+can read your tags too:
+
+| Kind of note | Where its tags are                                    |
+|--------------+-------------------------------------------------------|
+| Org          | ~#+filetags: :a:b:~, and tags on headings               |
+| Markdown     | ~tags: [a, b]~ in the front matter                      |
+| Other        | A separate file beside the note, such as =foo.txt.tags= |
+
+In Markdown, nvEmacs can also read tags in other YAML and TOML
+formats.  When you edit tags, it keeps the format that the note
+already uses.  A =.tags= file has one tag on each line, and lines that
+start with "# " are comments.
+
+
+** Sort the list and choose its columns
+:PROPERTIES:
+:CUSTOM_ID: sort-the-list-and-choose-its-columns
+:END:
+
+*** Sort the list
+
+Press =C-c ^= and then the key for the column you want.  The menu marks
+the column that is currently used:
 
 #+begin_example
-    (setq nvemacs-data-directory "~/nvemacs-try/data/")
+    Sort by: a) title  b) tags  c) created  d) added  e) modified ▼  ^) reverse
 #+end_example
 
-You can add the above line to your init.el or select the setq line
-above and M-x eval-region.
+To reverse the order, choose the same column again or press =^= in the
+menu.  You can also click a column heading to sort by it, and click it
+again to reverse the order.  Each column has its own command too, such
+as =M-x nvemacs-notelist-sort-title=.  Running the same one again
+reverses the order.
 
-Start nvEmacs via M-x nvemacs [RET].  When nvEmacs asks you for your
-notes folder, enter ~/nvemacs-try/test-notes/.  During your trial,
-nvEmacs will write its internal data (the index, folder list, history,
-etc.) to the data folder you define above.  Once you are comfortable,
-delete that line and restart nvemacs to use the default
-nvemacs-data-directory.  The section "What nvEmacs writes, and where"
-below details the files that nvEmacs creates.
+The arrow in a heading shows the order.  Titles and tags start with ▲,
+and dates start with ▼:
 
-** The Interface
-:PROPERTIES:
-:CUSTOM_ID: the-screen
-:END:
+| Arrow | Text   | Dates        |
+|-------+--------+--------------|
+| ▲     | A to Z | Oldest first |
+| ▼     | Z to A | Newest first |
 
-nvEmacs uses Notational Velocity's three areas:
+nvEmacs remembers the order for next time.  When you sort the
+Notelist, the cursor stays on the selected note, and a note that you
+save moves to its new place.  Notes with nothing in that column are
+always last, and notes with the same value are listed with the newest
+first.
+
+When you sort by tags, nvEmacs puts each note's tags in alphabetical
+order and compares them one at a time, ignoring capital letters.  The
+Notelist shows the tags in that order too, but the notes themselves
+don't change.
+
+*** Choose the columns
+
+Press =C-c C-x C-c= to open the column menu.  Each key shows or hides a
+column.  Press =RET= when you are finished, or =C-g= to undo your changes.
 
 #+begin_example
-  Searchbar     the top line of *nvEmacs*: what you type
-  Notelist      the rows below it: the matching notes
-  Notecontent   the selected note, read and edited in place (beside
-                or below the Notelist, chosen by frame size;
-                C-c C-v cycles the arrangement)
+    Columns: b) tags ✓  c) created  d) added  e) modified ✓   RET) done
 #+end_example
 
-[ ** get a screenshot of nvemacs running w/ sample notes ** ]
+This changes the columns only until you exit.  To choose the columns
+that nvEmacs starts with, add this to your init file:
 
-Each Notelist row shows the title (its first 60 columns in bold), the
-rest of a long title and then the note's text as one grey line, then
-tags and dates in columns.  The columns and their order are a setting;
-the row above the Searchbar names them, and the mode line shows the
-status ("20 of 4,782 Newest notes displayed", "12 shown · screen full ·
-6 ms").
+#+begin_example
+    (setq nvemacs-notelist-columns "title, tags, created, added, modified")
+#+end_example
 
-With an empty search the Notelist shows the newest notes and, while the
-cursor is in the Notelist, grows by a screenful each half second you pause,
-until every note is listed.  Once complete it is kept: clearing a later
-search puts every row back at once.
+By default, nvEmacs starts with title, tags and modified, and it
+always shows the title.  You can sort by a hidden column, and the mode
+line will show its name.
 
-Resting the cursor on a row (either by moving the point using the
-keyboard or selecting a row with the mouse) shows that note in the
-Notecontent (a preview).  A preview sets only the note's file-local variables
-(a "Local Variables:" block or a -*- line) that Emacs knows to be
-safe, and asks nothing.  The others are set, with Emacs's usual
-question, when the cursor moves into the note.
 
-C-c C-] exits nvEmacs, from the Notelist or a note.  The notes it opened are
-written if you changed them and then closed, the frame gets back its earlier
-windows, and nvEmacs stops watching your folders.  F8 (or M-x nvemacs) starts
-it again.  To keep it running behind other work, switch buffers as usual
-(C-x b).  A note you already had open when nvEmacs showed it stays open,
-and saving it is left to you; nvEmacs picks up the change the next time
-you return to the Notelist.
-
-** How edits are saved
+** Scroll without losing your place
 :PROPERTIES:
-:CUSTOM_ID: how-edits-are-saved
+:CUSTOM_ID: scroll-without-losing-your-place
 :END:
 
-An accidental edit that you undo leaves a note exactly as it was: same
-text, same date, same place in the Notelist.
+In most Emacs lists, the cursor marks the selected item and always
+stays on the screen.  This means that scrolling far enough selects
+something else.  nvEmacs works differently, so you can keep reading
+one note while you look through the rest of the Notelist.
 
-- While you edit a note nvEmacs opened, your edits are copied to a
-  private temp file (after 3 s idle, and at least every 30 s).  The note's
-  own file is not touched.
-- C-x C-s writes the note if its text changed.  If you undid your edits,
-  there is nothing to write, and the file and its date stay as they were.
-- Leaving the note writes it, if its text changed: moving the cursor to
-  another window or buffer, or exiting nvEmacs.  A prompt such as M-x, or
-  switching to another application, is not leaving.
-- If you come back and undo back to the original text, the original date
-  returns too, unless you saved with C-x C-s in between.
-- Notes you edited stay open until nvEmacs exits, so undo keeps working
-  as you move between notes.
-- C-x k and quitting Emacs ask about unsaved edits as usual.  Answering
-  that you don't want them, or M-x revert-buffer, discards them.  A
-  discarded edit is kept for 7 days in discarded/ in the data directory.
-- If the note was changed or deleted elsewhere while you were editing,
-  nvEmacs does not overwrite it.  It keeps your edits and tells you: C-x
-  C-s writes them, M-x revert-buffer discards them.
-- After a crash or forced quit, the next start tells you if edits were
-  left behind.  M-x nvemacs-edits-recover lists them; for each you can
-  compare it with the note (d), use it (RET) or discard it (x).
+It keeps two things separate:
 
-** Renaming, moving and deleting notes
+- The /selection/ is the note you chose.  It is highlighted in the
+  Notelist, its title is on the Searchbar and its text is in the
+  Notecontent.
+- The /view/ is the part of the Notelist that you can see.
+
+| When you use                      | What changes                                 |
+|-----------------------------------+----------------------------------------------|
+| Scroll bar, mouse wheel, trackpad | Only the view                                |
+| Up, Down, =C-n=, =C-p=, =TAB=, =S-TAB=    | The selection                                |
+| =C-v=, =M-v=                          | The selection                                |
+| A click on a row                  | The selection                                |
+| Typing                            | A new search starts, and nothing is selected |
+
+The Searchbar stays at the top while you scroll.  Once you scroll past
+it, a read-only copy takes its place.  Click the copy or start typing
+to return to the real Searchbar at the top of the Notelist.
+
+*** When the selected note is off the screen
+
+If you scroll until you can't see the selected note, it is *still
+selected*.  The cursor is hidden and no row is highlighted, so it won't
+look as though you have selected a different note.
+
+- *Commands still use the selected note,* even though you can't see it.
+  This includes =RET=, =M-RET= and the commands for renaming, moving,
+  deleting and tagging, so check the Searchbar or Notecontent first.
+- *Keyboard movement starts from that note.*  For example, Down selects
+  the note below it, and the Notelist jumps there.
+- *To see it again,* scroll back, and the cursor returns to its row.
+  Sorting the Notelist also brings it back into view.
+- *Switching to the Notelist* with =C-x o= does not change the part you
+  are looking at.
+
+If no note is selected, scrolling doesn't select one.  When you next
+move with the keyboard, you start from the rows on the screen.
+
+
+** Use the home page
 :PROPERTIES:
-:CUSTOM_ID: renaming-moving-and-deleting-notes
+:CUSTOM_ID: use-the-home-page
 :END:
 
-With the cursor on a note's row:
+When nvEmacs starts, the Notecontent shows a home page with an
+overview of your notes.  Anything that needs your attention, such as
+edits to recover, appears at the top.  Below that, you can see:
 
-- C-c C-r renames its file.  The text and date stay, so its place in the
-  Notelist does too.  A name with no extension keeps the current one.  A new
-  extension must be org, md or txt, and nvEmacs asks first.  It also says
-  if the note's tags would stop being read, because each type keeps tags
-  in a different place.  Renaming back brings them back.
-- C-c C-w moves it to another watched folder.
-- C-c C-x C-a moves it to a folder nvEmacs does not watch.  It asks first,
-  because the note will no longer be found.
-- M-x nvemacs-note-delete moves it to the system Trash, after asking.
-  Unsaved edits are kept in discarded/ for 7 days.
+- how many notes you have, and the notes you edited recently;
+- your watched directories, where new notes are saved, and their
+  style;
+- the size and speed of the index, and the versions of nvEmacs and the
+  software it uses;
+- tips for searching, and every command with its default and current
+  keys.
 
-The note's .tags file goes with it, and edits waiting for it are written
-first.  A note with unsaved edits in a buffer you opened yourself must be
-saved or reverted first.
+The page stays on the screen while you type a search, resize the
+window or move it to another display.  When you select or open a note,
+the note replaces it.  After that, the Notecontent says "No note
+selected" if there is nothing to show.  Use =M-x nvemacs-homepage-show=
+to update the home page and bring it back.
 
-** The home page
+You can change what the page shows by editing a copy of its template
+in Org or Markdown.  nvEmacs overwrites the page whenever it updates
+it, so always edit the template.  [[file:TEMPLATES.org][TEMPLATES.org]] shows you how.
+
+
+** Which files are notes
 :PROPERTIES:
-:CUSTOM_ID: the-home-page
+:CUSTOM_ID: which-files-are-notes
 :END:
 
-When nvEmacs starts, the Notecontent shows a customizable home page.
-It is able to show things like:
+A note is any =.org=, =.md= or =.txt= file in one of your watched
+directories.  You can change these file types with
+=nvemacs-import-extensions=.  Notes in subdirectories are included too,
+unless you chose to leave them out, but hidden directories are not.
 
-- anything that needs attention, such as unsaved edits to recover, is
-  at the top
-- your notes and watched folders, which one new notes go in, and in
-  which style
-- recently edited notes
-- the index's size and timings
-- versions
-- search tips
-- every command with its default and current keys
+nvEmacs skips files over 10 MB, binary files and files that are not
+saved as UTF-8.  To see which files it skipped, use =M-x
+nvemacs-index-skipped=.
 
-The page stays while you type a search, resize the window or move it to
-another screen.  Selecting or opening a note replaces it; after that the
-area says "No note selected".  M-x nvemacs-homepage-show brings it back,
-up to date.
+Pages in the nvEmacs docs directory open read-only, because an upgrade
+replaces that directory.  A line at the top of each page explains
+this.  [[file:INSTALL.org][INSTALL.org]] explains how to change the directories that nvEmacs
+watches.
 
-A note in nvEmacs's docs folder opens read-only, and its header line
-says why: an upgrade replaces that folder.
 
-The page is made from a template.  You can edit a copy of the template or
-use a different one, in Org or Markdown.  When you do, nvEmacs makes the
-page again.  It overwrites the page, so always change the template.
-[[file:TEMPLATES.org][TEMPLATES.org]] explains how.
+** Where titles and dates come from
+:PROPERTIES:
+:CUSTOM_ID: where-titles-and-dates-come-from
+:END:
+
+*** Titles
+
+nvEmacs uses the first of these that it finds:
+
+1. The title in the note: =#+title:= in Org, or =title:= in Markdown front
+   matter.
+2. The filename.  Any time at the beginning, such as
+   =yyyy-mm-dd-HHhMMm-=, is left out, and =_= is shown as a space.
+3. The first heading, if the filename is only a date.
+4. The first line.
+
+You can always find a filename that contains =_= by typing it as it is
+written, whatever the note's title.  For example, both =covington_drive=
+and ="covington drive"= find =1827_Covington_Drive.org=.
+
+*** Created, Added and Modified
+
+| Date     | What it means                                                                     |
+|----------+-----------------------------------------------------------------------------------|
+| Created  | The date given in the note or its filename                                        |
+| Added    | The earlier of the file's creation and modified dates when nvEmacs first found it |
+| Modified | When the file last changed                                                        |
+
+For the *Created* date, nvEmacs looks in the note first:
+
+| Kind of note | Where nvEmacs looks, in this order        |
+|--------------+-------------------------------------------|
+| Org          | =#+created:=, a =:CREATED:= property, =#+date:= |
+| Markdown     | =created:=, =date:=                           |
+
+nvEmacs reads dates only from the note's header.  In Org, this is
+everything before the first blank line, and in Markdown it is the
+front matter.  If there is no date there, nvEmacs uses the date at the
+start of the filename.  If there isn't one there either, the Created
+column shows the Added date with a =~= in front of it, such as
+=~2026-11-02=.
+
+A date without a time zone is treated as local time, wherever you are,
+and is shown as it was written.  nvEmacs can't prevent other programs
+from changing the dates in your notes.
+
+To learn when each file was created, nvEmacs runs the system's =stat=
+program on macOS, BSD and Linux.  Without it, the Added date is the
+date the file was last changed when nvEmacs first found it.
+
+The *Added* date never becomes later.  It also stays with a note when
+you use nvEmacs to rename the note or move it to another watched
+directory.  Because it can't be worked out again from your notes,
+nvEmacs saves it in =dates.eld=, in [[#the-data-directory][the data directory]].
+
 
 ** Org and Markdown
 :PROPERTIES:
 :CUSTOM_ID: org-and-markdown
 :END:
 
-nvEmacs relies on Emacs's modes to make text look good.  It formats very
-little itself.
+nvEmacs does very little formatting itself.  It relies on the modes in
+Emacs to make your notes easy to read.
 
-- Org: the default home page, M-x nvemacs-usage and your Org notes are
-  all shown in Org mode, which comes with Emacs.  The home page lists the
-  version of Org under "Versions".
-- Markdown: your Markdown notes open in the mode Emacs uses for them.
-  Emacs does not turn on a Markdown mode by default, and without one they
-  are plain text.
+- *Org:* Org mode comes with Emacs.  It is used for your Org notes, for
+  the default home page and for the help shown by =M-x nvemacs-usage=.
+  The home page shows your version of Org under "Versions".
+- *Markdown:* Emacs shows your notes in whichever Markdown mode it is
+  set up to use.  It doesn't turn one on by default, so without one
+  your notes appear as plain text.
 
-The home page is Org by default.  If you have a Markdown mode installed to
-render Markdown, you can use the Markdown template.  nvEmacs doesn't
-explain Markdown itself, so you'll need to know how to write it.  Without
-a Markdown mode, a Markdown home page is mostly plain text: nvEmacs
-formats only headings, code and links to notes.  See
-[[file:TEMPLATES.org][TEMPLATES.org]].
+The home page uses Org by default.  If you have a Markdown mode
+installed to render Markdown, you can use the Markdown template
+instead.  nvEmacs doesn't explain Markdown itself, so you'll need to
+know how to write it.  Without a Markdown mode, the page is mostly
+plain text, because nvEmacs formats only its headings, code and links
+to notes.  [[file:TEMPLATES.org][TEMPLATES.org]] explains how to switch.
 
-** Searching
-:PROPERTIES:
-:CUSTOM_ID: searching
-:END:
-
-- Type words: a note matches when it contains every word, anywhere, as
-  part of a word ("whal" finds "whale").  Case and accents are ignored
-  ("eclair" finds "Éclair").  Korean, Chinese and Japanese work, including
-  one-character words.  Apart from case and accents, each character
-  matches only itself: my_note finds "my_note", not "my-note"; 100%
-  finds "100%", not "1000".
-- In the default sort, title matches come first, then the other matches,
-  each group newest first.
-- tag:work lists notes with a tag that starts with "work" (so the Notelist
-  narrows as you type the tag); -tag:old leaves out notes with a tag
-  starting with "old".  They combine with words and with each other.
-- The search runs 0.1 s after you stop typing, so the first rows appear
-  in milliseconds.  More rows load when Emacs is idle, and at once when
-  the cursor nears the last row.
-
-** Sorting and columns
-:PROPERTIES:
-:CUSTOM_ID: sorting-and-columns
-:END:
-
-C-c ^ asks for a column, with one key:
-
-#+begin_example
-    Sort by: a) title  b) tags  c) created  d) added  e) modified ▼  ^) reverse
-#+end_example
-
-Choosing the sorted column again, or ^, reverses it.  So does clicking its
-heading, or running its command again (M-x nvemacs-notelist-sort-title,
--tags, -created, -added, -modified).  The sorted column's heading shows ▲
-for A to Z or oldest first, ▼ for Z to A or newest first.  Title and Tags
-start at ▲, the dates at ▼.  The sort is remembered between sessions.
-
-- Blank values stay last in both directions; ties put the newest first.
-- Each note's tags are alphabetized and compared one at a time, ignoring
-  case.  While sorted by Tags, rows show them alphabetized; the note does
-  not change.
-- The cursor stays on the selected note, and a saved note moves to its
-  sorted place.
-
-C-c C-x C-c shows or hides columns for this session: each key toggles one,
-RET ends, C-g puts them back.
-
-#+begin_example
-    Columns: b) tags ✓  c) created  d) added  e) modified ✓   RET) done
-#+end_example
-
-The columns at launch come from nvemacs-notelist-columns, by default
-title, tags, modified.  The title is always shown.  You can still sort on a
-hidden column, and the mode line names it.
-
-** The selected note and the view
-:PROPERTIES:
-:CUSTOM_ID: the-selected-note-and-the-view
-:END:
-
-This differs from Emacs's default.  In most Emacs lists, the line with
-the cursor is the selected item, and Emacs always keeps the cursor on
-screen, so scrolling a list changes what is selected.
-
-nvEmacs splits the Notelist into two things:
-
-- The selection is the note you chose.  It is highlighted, its title is
-  on the Searchbar, and it is the note in the Notecontent.
-- The view is the part of the Notelist on screen.
-
-What moves which:
-
-#+begin_example
-    Scroll bar, mouse wheel, trackpad    the view only
-    Up, Down, C-n, C-p, TAB, S-TAB       the selection
-    C-v, M-v                             the selection
-    Clicking a row                       the selection
-    Typing                               starts a new search, which
-                                         selects nothing
-#+end_example
-
-So you can keep a note open and scroll the Notelist to read other titles.
-
-When the selected row is off screen:
-
-- No row is highlighted and the cursor is hidden, so nothing on screen
-  looks selected.
-- RET, M-RET, rename, move, delete and tags still act on the selected
-  note, even if it is not visible in the buffer.
-- C-x o into the Notelist leaves it where you scrolled it.
-- A keyboard move starts from the selected note: Down selects the row
-  below it, and the Notelist jumps there.
-- Scrolling back to the selected row puts the cursor on it again.
-- Sorting returns the Notelist to the selected note.
-
-With no note selected, scrolling selects nothing, and a keyboard move
-starts from the rows on screen.
-
-The Searchbar stays on screen while you scroll.  Once the Notelist moves
-past it, a read-only copy holds its place.  Typing, or clicking the copy,
-goes to the real Searchbar and brings the Notelist back to the top.
-
-** Notes, titles and dates
-:PROPERTIES:
-:CUSTOM_ID: notes-titles-and-dates
-:END:
-
-- Notes are files with the extensions in nvemacs-import-extensions (org,
-  md, txt) under the watched folders and, unless a folder was
-  added without them, their subfolders.  Hidden folders are skipped.
-  Notes over 10 MB, binary files and files that are not UTF-8 are skipped
-  and listed by M-x nvemacs-index-skipped.
-- A note's title is the first of: #+title: (Org) or title: (Markdown
-  front matter); the filename (a leading yyyy-mm-dd-HHhMMm- stamp
-  removed, _ shown as spaces); the first heading, when the filename is
-  only a date; the first line.
-- A filename with _ can be searched as spelled, whatever the title:
-  covington_drive and "covington drive" both find
-  1827_Covington_Drive.org.
-- Only the first 60 columns of a title count as a title match
-  (nvemacs-title-match-width); the rest matches as ordinary text.
-- The Created date comes from the note: #+created:, a :CREATED:
-  property, #+date: (Org); created: or date: (Markdown); a date at the
-  start of the filename.  A note with none shows its Added date with a ~,
-  as ~2026-11-02.
-- The Added date is the earlier of the file's creation and modified dates
-  when nvEmacs first finds it.  It never moves later, and it follows the
-  note through renames and moves.  Show these columns at launch with
-  (setq nvemacs-notelist-columns "title, tags, created, added, modified").
-- New notes are named yyyy-mm-dd-HHhMMm-Title.org by default (the
-  journal style) and start from its template: see "New notes and
-  templates" below.
-
-** New notes and templates
-:PROPERTIES:
-:CUSTOM_ID: new-notes-and-templates
-:END:
-
-A new note is made by RET when nothing matches (titled with what you
-typed), RET on an empty Searchbar (untitled), or C-c C-n.  It goes in the
-first notes folder you entered, or the one chosen with M-x
-nvemacs-index-folder-new-notes, never in the docs folder.  nvEmacs opens
-it in the Notecontent; nothing is written to disk until you save it or
-leave it with something typed.  A new note you close as it started --
-nothing typed, or the typing undone -- is not kept.  If it had already
-been written by leaving it, it is moved to the system Trash (it can be
-put back from there) and leaves the Notelist.  A new note you saved with
-C-x C-s is always kept.  Only the file nvEmacs created for that note is
-ever moved this way.
-
-How the note is named, where it goes and what it starts with is set by
-its style.  RET and C-c C-n use the default style.  C-c C-m opens a menu
-of every style, the default first, each with its key and the file it
-would make; press a style's key to make the note, titled with the
-search, or C-g or q to cancel.  The default is journal until you choose
-another with M-x nvemacs-note-style-default-set.
-
-nvEmacs comes with four styles:
-
-- journal (key j): an Org note named by the time and title
-- topic (key t): the same Org text, named by the title
-- markdown (key m): Markdown front matter, named by the time and title
-- blank (key b): an empty text note named by the title
-
-Each style is a template, so you can change them and add your own.
-[[file:TEMPLATES.org][TEMPLATES.org]] explains how, with every setting and placeholder.  If a
-style file has a problem, the C-c C-m menu lists it under "Not offered",
-with why.
-
-** Tags
-:PROPERTIES:
-:CUSTOM_ID: tags
-:END:
-
-- Org: #+filetags: :a:b: and heading tags.  Markdown: tags: [a, b] in the
-  front matter (other YAML/TOML forms are read too).  Other notes: a
-  sister file, foo.txt.tags, one tag per line ("# " starts a comment).
-- Tags keep their spelling and are matched without regard to case;
-  spaces and punctuation become _.
-- C-c C-q in the Notelist (or M-x nvemacs-tags-edit) edits the selected
-  note's tags in the form the note already uses; M-x nvemacs-tags-list
-  lists every tag with a count.
-- A tag edit is an edit of the note: it is written when you leave the
-  note or, from the Notelist, when the cursor moves off its row.  Adding a
-  tag and deleting it again leaves the note as it was.
 
 ** What nvEmacs writes, and where
 :PROPERTIES:
 :CUSTOM_ID: what-nvemacs-writes-and-where
 :END:
 
-Into nvemacs-data-directory (default nvemacs/ in your Emacs directory,
-usually ~/.emacs.d/nvemacs/).  nvEmacs creates it readable by you only,
-and every file in it too: the index holds the text of every note.
+nvEmacs changes your notes only when you ask it to or when it saves
+your own edits.  Everything else it saves is kept separately, in its
+data directory.
+
+*** Your notes
+
+A note is saved when:
+
+- you save it yourself;
+- you leave a note that nvEmacs opened, if you changed its text or
+  tags;
+- you exit nvEmacs, if there are still changes to save.
+
+A new note that you close without adding anything may be moved to the
+system Trash, but nvEmacs never deletes it permanently (see [[#create-a-note][Create a
+note]]).  While a note has unsaved edits, Emacs also places its usual
+lock file beside it.  The lock file's name is the note's name with =.#=
+in front.
+
+*** The data directory
+:PROPERTIES:
+:CUSTOM_ID: the-data-directory
+:END:
+
+nvEmacs uses the following directory layout:
 
 #+begin_example
-  index.sqlite    the search index.  A cache: delete it any time and the
-                  next start rebuilds it from the notes.
-  dates.eld       the Added date of every note.  Plain text.
-                  Keep it: it cannot be rebuilt.  It may live elsewhere
-                  (e.g. Dropbox) via nvemacs-dates-file.
-  settings.eld    the choices you make in nvEmacs: the watched folders,
-                  a tags column width you set, comment search and search
-                  history on or off.  Keep it.  If it cannot be read (say,
-                  after a hand edit), nvEmacs asks: move it aside to
-                  settings-damaged-<date>.eld and start a new one, load
-                  without settings (see below), or quit.
-  state.eld       remembered values (the tags column width from the last
-                  session, the sort).  Safe to delete.
-  history.jsonl   your recent searches, while search history is on.
-  malformed.org   the notes whose header needs attention.
-  pending/        temp files holding the text of edits not yet written
-                  to their notes.  Each is removed once its note is
-                  written.
-  discarded/      edits you chose to discard, kept for 7 days.
-  homepage.org    the home page (homepage.md from a Markdown template),
-                  rewritten at exit, after an upgrade and when its
-                  template changes.  It lists note titles and paths.
-                  Move it with nvemacs-homepage-file.
-  session-times.eld  index and Notelist timings of the last 20 sessions.
-  nvemacs-log/    small measurement logs (startup, sessions, syncs), each
-                  capped at 10 KB: counts and timings only, never note
-                  text, searches or file names.  M-x nvemacs-report-all
-                  shows them; M-x nvemacs-instrumentation turns them off.
+    ~/.emacs.d/nvemacs/
+        settings.eld         your choices (keep)
+        dates.eld            Added dates (keep)
+        pending/             edits waiting to be saved
+        discarded/           discarded edits, kept for 7 days
+        index.sqlite         the search index
+        homepage.org         the home page (.md with a Markdown template)
+        malformed.org        notes whose headers need attention
+        state.eld            sort order, tags width and home page details
+        history.jsonl        search history
+        session-times.eld    recent timings
+        nvemacs-log/         measurement logs
 #+end_example
 
-If you load without settings, nvEmacs neither reads nor writes
-settings.eld until you restart Emacs.  Unless your init file sets your
-watched folders, nvEmacs does not know them either, so it keeps the notes
-already in the index but does not update it.  You can still search, open
-and edit those notes, and your edits are saved to their files, but
-searches do not find the changes yet.  Commands that need your folders
-are refused: adding or removing one, creating, renaming or moving a note
-within them, and rebuilding an index that can be used.  Once you have
-repaired the file and restarted Emacs, nvEmacs compares the index with
-the folders listed there and brings it up to date.  Notes in a folder no
-longer listed leave the index, but their files stay where they are.
+The data directory is set by =nvemacs-data-directory=.  It is normally
+=nvemacs/= inside your Emacs directory, and usually =~/.emacs.d/nvemacs/=.
+The index contains the text of all your notes, so nvEmacs makes the
+directory and its files readable only by you.
 
-Your notes are written only when you save one, when you leave a note
-nvEmacs opened after changing its text or tags, and when nvEmacs exits
-(see "How edits are saved").  A new note closed untouched is moved to the
-system Trash, never deleted outright.  While a note has unwritten edits,
-Emacs keeps its usual .#name lock link beside it.  nvEmacs never writes
-your init file or custom-file: a setting there wins over the choices
-nvEmacs keeps in settings.eld.
+*Keep these files.*  They hold your choices, and dates that can't be
+worked out again:
+
+| File         | What it holds                               |
+|--------------+---------------------------------------------|
+| =settings.eld= | The choices you make with nvEmacs commands  |
+| =dates.eld=    | The Added date of every note, as plain text |
+
+=settings.eld= stores:
+
+- your watched directories;
+- where new notes are saved;
+- the default style;
+- the width of the tags column, if you set one;
+- whether comment search and search history are on or off.
+
+To keep =dates.eld= somewhere else, such as in Dropbox, set
+=nvemacs-dates-file=.
+
+*These directories hold edits that are not in your notes.*  Don't delete
+anything from them that you might still need:
+
+| Directory  | What it holds                                                    |
+|------------+------------------------------------------------------------------|
+| =pending/=   | Edits waiting to be saved to a note, removed once they are saved |
+| =discarded/= | Edits you chose to discard, kept for 7 days                      |
+
+*These files hold your recent activity and what nvEmacs has worked out.*
+nvEmacs creates them again when it needs them, but only some of them
+can be rebuilt with the same information:
+
+| File or directory | What it holds                                         | If you delete it                   |
+|-------------------+-------------------------------------------------------+------------------------------------|
+| =index.sqlite=      | The search index                                      | It is rebuilt at the next start    |
+| =homepage.org=      | The home page, including note titles and paths        | It is created again                |
+| =malformed.org=     | Notes whose headers need attention                    | It can be created again            |
+| =state.eld=         | The sort order, tags width and home page details      | These are forgotten                |
+| =history.jsonl=     | Your recent searches, if search history is on         | Your saved searches are lost       |
+| =session-times.eld= | Timings from your last 20 sessions                    | Your earlier timings are lost      |
+| =nvemacs-log/=      | Measurements of starts, sessions and directory checks | Your earlier measurements are lost |
+
+The home page is named =homepage.md= if you use a Markdown template.
+nvEmacs updates it when you exit, after an upgrade and when its
+template changes.  To keep it somewhere else, set
+=nvemacs-homepage-file=.
+
+Each log file can grow to 10 KB.  The logs contain only counts and
+timings, never the text of your notes, your searches or your
+filenames.  To see the logs, use =M-x nvemacs-report-all=, and to turn
+them off, use =M-x nvemacs-instrumentation=.
+
+*** Your init file
+
+nvEmacs never changes your init file or custom file.  If you set
+something both there and with an nvEmacs command, the kind of setting
+decides which one nvEmacs uses.  "How nvEmacs remembers your choices"
+in [[file:SETTINGS.org][SETTINGS.org]] explains this.
+
+
+** If your settings cannot be read
+:PROPERTIES:
+:CUSTOM_ID: if-your-settings-cannot-be-read
+:END:
+
+=settings.eld= can become damaged, for example if you edit it by hand
+and leave out a parenthesis.  Your notes are still safe, and nvEmacs
+asks what you would like to do:
+
+| Choice                | What happens                                                      |
+|-----------------------+-------------------------------------------------------------------|
+| move it and start new | Renames the file =settings-damaged-<date>.eld= and starts a new one |
+| load without settings | Starts nvEmacs without using or changing the file                 |
+| quit                  | Stops without changing anything, so you can repair the file       |
+
+Press =?= for help with these choices.
+
+*** What still works without your settings
+
+If you choose "load without settings", nvEmacs doesn't read or change
+=settings.eld= until you restart Emacs.  This means that it doesn't know
+which directories you watch, unless they are set in your init file.
+
+If they are not set there, nvEmacs keeps the notes already in the
+index, but it can't update the index.  You can still search for those
+notes, open them and edit them.  Your edits are saved to the notes,
+but you can't search for the new text yet.  Until you repair the file,
+you can't:
+
+- add or remove watched directories;
+- create notes, rename them, or move them to another watched
+  directory;
+- rebuild the index, if the current one can still be used.
+
+After you repair =settings.eld=, restart Emacs.  nvEmacs then compares
+the index with the directories in your settings and updates it.  If a
+directory is no longer in your settings, its notes are removed from
+the index, but the files stay where they are.

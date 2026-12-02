@@ -4,144 +4,265 @@
 #+Created:  2026-11-28-23:52:23
 #+Date:     [2026-11-28 Sat 23:52]
 #+STARTUP:  hidestars
+#+STARTUP:  showall
+#+STARTUP:  hidedrawers
 #+STARTUP:  oddeven
 #+OPTIONS:  padline:no
 
 
 * nvEmacs — Installation
+
+This page takes you from a copy of Emacs to a running nvEmacs.  Most
+people need only the first three sections.  The later ones are there
+for when you want to upgrade, change your directories or install
+nvEmacs by hand.
+
+- [[#before-you-begin][Before you begin]]
+- [[#install-nvemacs][Install nvEmacs]]
+- [[#start-it-for-the-first-time][Start it for the first time]]
+- [[#upgrade][Upgrade]]
+- [[#choose-your-directories][Choose your directories]]
+- [[#extra-steps-for-a-manual-installation][Extra steps for a manual installation]]
+- [[#when-nvemacs-is-loaded][When nvEmacs is loaded]]
+
+
+** Before you begin
 :PROPERTIES:
-:CUSTOM_ID: installing
+:CUSTOM_ID: before-you-begin
 :END:
 
-nvEmacs is one file, nvemacs.el, with the templates/ folder beside it.
-
-** Emacs 30 or later
-
-Put the following in your init file (~/.emacs.d/init.el).  The first
-time Emacs starts with it, use-package downloads nvEmacs from GitHub
-and installs it in ~/.emacs.d/elpa/.  Later starts use that copy and
-do not go online.
+nvEmacs needs Emacs 29.1 or later, built with support for SQLite.  To
+check yours, type =M-:=, enter the line below and press =RET=.  If Emacs
+answers =t=, it has SQLite.
 
 #+begin_example
-(use-package nvemacs
-  :vc (:url "https://github.com/tcharlesyun/nvemacs" :rev :newest)
-  :bind ("<f8>" . nvemacs-searchbar-return)     ; suggested
-  ;;
-  ;; Alternative index folder setup:
-  ;;     Default behavior is to use M-x nvemacs-index-folder-add and
-  ;;     nvemacs-index-folder-remove to identify folders that nvEmacs
-  ;;     watches.  You can optionally set the directories here using:
-  ;;
-  ;; :custom (nvemacs-watched-directories '("~/notes/" "~/work/notes/"))
-  ;;
-  ;;     *BE AWARE* that setting the directories here will *disable* the
-  ;;     nvemacs-index-folder-add and nvemacs-index-folder-remove commands.
-  ;;     This is a precaution because I am not comfortable having nvEmacs
-  ;;     edit init.el.
-  )
+    (sqlite-available-p)
 #+end_example
 
-:rev :newest installs the newest commit, and every commit in this
-repository is a release.  Without it, use-package installs the commit
-that last changed the version number and leaves it detached from the
-branch, so M-x package-vc-upgrade cannot move it forward.
+The "Requirements" section of [[file:../README.org][README.org]] has the remaining details,
+including the version of SQLite and what nvEmacs has been tested on.
 
-Upgrading: M-x package-vc-upgrade RET nvemacs RET, then restart Emacs.
-If nvEmacs was installed without :rev :newest, add it, then run
-M-x package-delete RET nvemacs RET and restart Emacs: use-package
-installs it again.
 
-** Emacs 29
+** Install nvEmacs
+:PROPERTIES:
+:CUSTOM_ID: install-nvemacs
+:END:
 
-M-x package-vc-install RET https://github.com/tcharlesyun/nvemacs RET,
-then in your init file:
+Choose the method that fits your version of Emacs, which =M-x
+emacs-version= will tell you.  Each one also sets up a key for
+=nvemacs-searchbar-return=.  We suggest =F8= so that you can quickly
+return to nvEmacs from anywhere in Emacs, but you can choose another
+key.
+
+*** Emacs 30 or later
+
+Add this to your init file, which is usually =~/.emacs.d/init.el=, and
+then restart Emacs:
 
 #+begin_example
-(require 'nvemacs)
-(global-set-key [f8] #'nvemacs-searchbar-return)   ; suggested
-;;
-;; Alternative index folder setup:
-;;     Default behavior is to use M-x nvemacs-index-folder-add and
-;;     nvemacs-index-folder-remove to identify folders that nvEmacs
-;;     watches.  You can optionally set the directories here using:
-;;
-;; (setq nvemacs-watched-directories '("~/notes/" "~/work/notes/"))
-;;
-;;     *BE AWARE* that setting the directories here will *disable* the
-;;     nvemacs-index-folder-add and nvemacs-index-folder-remove commands.
-;;     This is a precaution because I am not comfortable having nvEmacs
-;;     edit init.el.
+    (use-package nvemacs
+      :vc (:url "https://github.com/tcharlesyun/nvemacs" :rev :newest)
+      :bind ("<f8>" . nvemacs-searchbar-return))     ; suggested
 #+end_example
 
-** Manually
+The first time Emacs starts with these lines, it downloads nvEmacs
+from GitHub and installs it in =~/.emacs.d/elpa/=.  After that, Emacs
+uses the installed copy and does not go online.
 
-Download or clone the repository, and use the lines above with
+Keep =:rev :newest=, because it is what makes upgrades work.  It
+installs the newest commit, and every commit in the repository is a
+release.  Without it, use-package installs the commit that last
+changed the version number and leaves it detached from the branch, so
+=M-x package-vc-upgrade= cannot move it forward.
+
+*** Emacs 29
+
+First, install the package.  Type =M-x package-vc-install=, press =RET=,
+enter this address and press =RET= again:
+
+#+begin_example
+    https://github.com/tcharlesyun/nvemacs
+#+end_example
+
+Then add these lines to your init file:
+
+#+begin_example
+    (require 'nvemacs)
+    (global-set-key [f8] #'nvemacs-searchbar-return)   ; suggested
+#+end_example
+
+*** By hand
+
+Download or clone the repository, and keep its files together:
+=nvemacs.el= needs the =templates/= directory beside it, and the manual is
+in =docs/=.  Then add these lines to your init file, using the path to
+your copy.  The =add-to-list= line has to come first, because it tells
+Emacs where to find the file that the next line loads.
 
 #+begin_example
     (add-to-list 'load-path "/path/to/nvemacs")
     (require 'nvemacs)
+    (global-set-key [f8] #'nvemacs-searchbar-return)   ; suggested
 #+end_example
 
-In the above example, the require line must come after add-to-list line.
+Emacs does not compile a copy that you install by hand, so also follow
+[[#extra-steps-for-a-manual-installation][Extra steps for a manual installation]], below.
 
-** Watched folders
 
-The first time you run M-x nvemacs, it asks which folders hold your
-notes and keeps them in settings.eld, in its data folder.  A notes
-folder holds your existing notes and is where new ones go: the first
-folder you enter is where new notes are written, until you choose
-another with M-x nvemacs-index-folder-new-notes.  nvEmacs keeps the
-folders in alphabetical order, its docs folder last, and the home page
-marks the one new notes go in.
+** Start it for the first time
+:PROPERTIES:
+:CUSTOM_ID: start-it-for-the-first-time
+:END:
 
-nvEmacs also watches its own docs/ folder, so the manual can be searched
-from the first start.  It is read-only: nvEmacs opens its notes
-read-only and never writes, moves or renames a note there, because an
-upgrade replaces the folder.  It stays watched until you remove it with
-M-x nvemacs-index-folder-remove.
+Type =M-x nvemacs=.  The first time, nvEmacs asks which directories hold
+your notes, and then it reads those notes to build its search index.
+New notes are saved in the first directory you enter, alongside the
+notes you already have there.
 
-M-x nvemacs-index-folder-add and nvemacs-index-folder-remove change the
-folders later.
+The question always includes each directory's subdirectories.  If you
+want to leave them out, press =C-g= at the question and follow [[#choose-your-directories][Choose
+your directories]] instead.
 
-A folder is watched with its subfolders.  To watch only the notes right
-in a folder, add it with M-x nvemacs-index-folder-non-recursive-add.
-Folders inside it can still be added, with either add command.  If a
-folder is already watched the other way, each add command asks, then
-switches it; no file changes.  The home page marks such a folder
-"without its subfolders".  The first start's question always includes
-subfolders: to leave them out, press C-g there and use this command.
+If you would rather try nvEmacs on copies of your notes first,
+[[file:GUIDE.org][GUIDE.org]] explains how, and then shows you around.
 
-You may instead set nvemacs-watched-directories in your init
-file, as in the commented lines above.  That list is then used, and
-the add and remove commands do not work: they say to change the list in
-your init file.  To let nvEmacs keep the folders again, delete the setting and
-restart Emacs.
 
-** Loading
+** Upgrade
+:PROPERTIES:
+:CUSTOM_ID: upgrade
+:END:
 
-Installed with use-package :vc or package-vc-install, two commands
-load nvEmacs when first used: M-x nvemacs and nvemacs-searchbar-return
-(the suggested F8), so the F8 line needs no (require 'nvemacs).  The
-other commands work once nvEmacs is running.  Installed by hand, Emacs
-knows neither until (require 'nvemacs) runs, so keep that line.
+If you installed nvEmacs with use-package as shown above, type =M-x
+package-vc-upgrade=, press =RET=, enter =nvemacs= and press =RET= again.
+Then restart Emacs.
 
-** Compiling
+If your use-package lines did not have =:rev :newest=, that command
+cannot upgrade your copy.  You only need to fix this once:
 
-use-package :vc and package-vc-install compile nvEmacs when they
-install it.  Installed manually, compile it once, and again after each
-update.  Uncompiled, the Notelist redraws about a fifth slower:
+1. Add =:rev :newest= to your init file, as shown above.
+2. Type =M-x package-delete=, press =RET=, enter =nvemacs= and press =RET=
+   again.
+3. Restart Emacs, and use-package will install nvEmacs again.
+
+If you installed nvEmacs by hand, compile it again after each update.
+
+
+** Choose your directories
+:PROPERTIES:
+:CUSTOM_ID: choose-your-directories
+:END:
+
+The directories that nvEmacs searches are called /watched directories/.
+You chose some when you first started nvEmacs, and you can change them
+at any time.  nvEmacs remembers your choices in =settings.eld=, a file
+in its own data directory, and it never edits your init file.  See
+section "The data directory" in [[file:GUIDE.org][GUIDE.org]] for additional details.
+
+| To do this                                   | Use this command                              |
+|----------------------------------------------+-----------------------------------------------|
+| Watch a directory and its subdirectories     | =M-x nvemacs-index-directory-add=               |
+| Watch a directory without its subdirectories | =M-x nvemacs-index-directory-non-recursive-add= |
+| Stop watching a directory                    | =M-x nvemacs-index-directory-remove=            |
+| Choose where new notes are saved             | =M-x nvemacs-index-directory-new-notes=         |
+
+None of these commands changes or moves the notes you already have.
+When you stop watching a directory, its notes no longer appear in
+nvEmacs, but the files stay where they are.
+
+The home page lists your watched directories in alphabetical order,
+with the nvEmacs docs directory last.  It also marks the directory
+where new notes are saved, and any directory that is watched "without
+its subdirectories".
+
+*** Leave out subdirectories
+
+A directory is normally watched with everything inside it.  If you add
+it with =M-x nvemacs-index-directory-non-recursive-add= instead, nvEmacs
+includes only the notes directly inside that directory.  You can still
+use either add command to watch particular directories within it.
+
+You can also change your mind later.  If you add a directory that is
+already watched the other way, nvEmacs asks before switching it, and
+no files are changed.
+
+*** The nvEmacs docs directory
+
+nvEmacs also watches its own =docs/= directory, so you can search the
+manual from the start.  An upgrade replaces that directory, so nvEmacs
+treats it as read-only: its pages open read-only, and nvEmacs never
+saves, moves or renames anything there.  If you don't want the manual
+among your notes, use =M-x nvemacs-index-directory-remove= to stop
+watching it.
+
+*** Set the directories in your init file
+
+Most people don't need to do this, but you can list your directories
+in your init file instead:
 
 #+begin_example
-    M-x byte-compile-file RET /path/to/nvemacs/nvemacs.el RET
+    (setq nvemacs-watched-directories '("~/notes/" "~/work/notes/"))
 #+end_example
 
-Emacs then also compiles it to native code in the background, if it
-was built with native compilation.  If installed manually,
+With use-package, add this line inside the =use-package= form:
+
+#+begin_example
+    :custom (nvemacs-watched-directories '("~/notes/" "~/work/notes/"))
+#+end_example
+
+*This turns off the commands that add and remove directories.*  nvEmacs
+never edits your init file, so those commands tell you to change the
+list there.  To let nvEmacs manage the directories again, delete the
+setting and restart Emacs.
+
+
+** Extra steps for a manual installation
+:PROPERTIES:
+:CUSTOM_ID: extra-steps-for-a-manual-installation
+:END:
+
+When you install nvEmacs with use-package or =M-x package-vc-install=,
+Emacs compiles it for you, and you can skip this section.  If you
+install it by hand, you need to compile it yourself, once now and
+again after every update.  nvEmacs works without this step, but it
+redraws the Notelist about a fifth more slowly.
+
+Type =M-x byte-compile-file=, press =RET=, enter the path to your copy and
+press =RET= again:
+
+#+begin_example
+    /path/to/nvemacs/nvemacs.el
+#+end_example
+
+If your Emacs was built with native compilation, it then compiles
+nvEmacs to native code in the background.
+
+After an update, Emacs could still load the old compiled file.  To
+prevent that, add this line to =early-init.el=, or near the top of
+=init.el=:
 
 #+begin_example
     (setq load-prefer-newer t)
 #+end_example
 
-in your init file keeps Emacs from loading an old nvemacs.elc after an
-update.  The line should be placed in early-init.el or near the top of
-your init.el file.
+
+** When nvEmacs is loaded
+:PROPERTIES:
+:CUSTOM_ID: when-nvemacs-is-loaded
+:END:
+
+If you installed nvEmacs with use-package or =M-x package-vc-install=,
+Emacs loads it the first time you use =M-x nvemacs= or =M-x
+nvemacs-searchbar-return=, the command suggested for =F8=.  That is why
+the =F8= key does not need =(require 'nvemacs)=.  The other commands
+become available once nvEmacs is running.
+
+If you installed it by hand, Emacs doesn't know about any of the
+commands until it reads =(require 'nvemacs)=, so keep that line in your
+init file.
+
+
+** Where to go next
+
+- [[file:GUIDE.org][GUIDE.org]] shows you how to use nvEmacs, starting with your first
+  search.
+- [[file:SETTINGS.org][SETTINGS.org]] explains what you can change.

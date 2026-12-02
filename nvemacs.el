@@ -4,7 +4,7 @@
 
 ;; Author: T. Charles Yun
 ;; Assisted-by: LLM/Claude Code (2026)
-;; Version: 0.0.10
+;; Version: 0.0.11
 ;; Package-Requires: ((emacs "29.1"))
 ;; Keywords: convenience, text, notes, Notational Velocity
 ;; URL: https://github.com/tcharlesyun/nvemacs
@@ -26,13 +26,13 @@
 
 ;;; Commentary:
 
-;; Search-as-you-type over folders of plain-text notes (Org, Markdown,
+;; Search-as-you-type over directories of plain-text notes (Org, Markdown,
 ;; text), in the manner of Notational Velocity, backed by a SQLite FTS5
 ;; trigram index.
 ;;
-;; Start with M-x nvemacs.  The first start asks which folders hold your
+;; Start with M-x nvemacs.  The first start asks which directories hold your
 ;; notes and keeps them in settings.eld, in `nvemacs-data-directory';
-;; M-x nvemacs-index-folder-add and nvemacs-index-folder-remove change
+;; M-x nvemacs-index-directory-add and nvemacs-index-directory-remove change
 ;; them later.  A `nvemacs-watched-directories' set in the init file is
 ;; used instead, and those two commands then say to change it there.
 ;; nvEmacs never writes the init file.
@@ -135,20 +135,20 @@ The two C primitives keep this cheap on a full rebuild."
   :group 'applications)
 
 (defcustom nvemacs-watched-directories nil
-  "Folders whose notes are indexed, with their subfolders.
-Leave this unset: nvEmacs asks for the folders at its first start and
-keeps them in settings.eld, and \[nvemacs-index-folder-add] and
-\[nvemacs-index-folder-remove] change them.  Set here, or with Customize,
+  "Directories whose notes are indexed, with their subdirectories.
+Leave this unset: nvEmacs asks for the directories at its first start and
+keeps them in settings.eld, and \[nvemacs-index-directory-add] and
+\[nvemacs-index-directory-remove] change them.  Set here, or with Customize,
 this list wins, and those commands say to change it here.  To watch a
-folder without its subfolders, leave this unset and use
-`nvemacs-index-folder-non-recursive-add'."
+directory without its subdirectories, leave this unset and use
+`nvemacs-index-directory-non-recursive-add'."
   :type '(repeat directory)
   :package-version '(nvemacs . "0.0.5"))
 
 (defcustom nvemacs-watched-directories-recursive t
   "Non-nil means descend into subdirectories of watched directories.
 nil leaves out the subdirectories of every watched directory.  For only
-some of them, use `nvemacs-index-folder-non-recursive-add'."
+some of them, use `nvemacs-index-directory-non-recursive-add'."
   :type 'boolean
   :package-version '(nvemacs . "0.0.2"))
 
@@ -1177,20 +1177,20 @@ The echo area gets a short path as it is, and *Messages* gets it in full."
       (let ((message-log-max nil)) (message "%s" (substring-no-properties text))))))
 
 (defconst nvemacs--path-tail-length 20
-  "How many characters of a file's folder a message shows, from its end.")
+  "How many characters of a file's directory a message shows, from its end.")
 
 (defun nvemacs--short-path (path)
-  "Return PATH for a message: its filename, then the end of its folder.
+  "Return PATH for a message: its filename, then the end of its directory.
 A full path can push the rest of the message out of the echo area.  The
 text remembers PATH, for `nvemacs--full-paths'.  A bare name stays as it is."
-  (let ((folder (file-name-directory path)))
+  (let ((directory (file-name-directory path)))
     (propertize
-     (if (null folder)
+     (if (null directory)
          path
        (format "%s <%s>" (file-name-nondirectory path)
-               (if (<= (length folder) nvemacs--path-tail-length)
-                   folder
-                 (concat "..." (substring folder (- nvemacs--path-tail-length))))))
+               (if (<= (length directory) nvemacs--path-tail-length)
+                   directory
+                 (concat "..." (substring directory (- nvemacs--path-tail-length))))))
      'nvemacs-full-path path)))
 
 (defun nvemacs--full-paths (text)
@@ -1495,32 +1495,32 @@ Calling `file-truename' per note doubled the rebuild time (measured
                         nvemacs-watched-directories))))
   (cdr nvemacs--watched-roots))
 
-(defvar nvemacs--flat-folders nil
-  "The watched folders whose subfolders are not watched.
+(defvar nvemacs--flat-directories nil
+  "The watched directories whose subdirectories are not watched.
 Each is in `nvemacs-watched-directories', spelled the same way.  The
 list is kept in settings.eld, and is nil when the init file sets the
-watched folders.")
+watched directories.")
 
 (defvar nvemacs--flat-roots nil
-  "Cache of (FLAT-FOLDERS . their truenames).
+  "Cache of (FLAT-DIRECTORIES . their truenames).
 It is like the variable `nvemacs--watched-roots'.")
 
 (defun nvemacs--flat-root-p (root)
-  "Non-nil if the subfolders of the watched folder ROOT are not watched.
+  "Non-nil if the subdirectories of the watched directory ROOT are not watched.
 ROOT is resolved through symlinks, as a directory name."
   (or (not nvemacs-watched-directories-recursive)
       (progn
-        (unless (equal (car nvemacs--flat-roots) nvemacs--flat-folders)
+        (unless (equal (car nvemacs--flat-roots) nvemacs--flat-directories)
           (setq nvemacs--flat-roots
-                (cons nvemacs--flat-folders
-                      (mapcar #'nvemacs--folder-path nvemacs--flat-folders))))
+                (cons nvemacs--flat-directories
+                      (mapcar #'nvemacs--directory-path nvemacs--flat-directories))))
         (member root (cdr nvemacs--flat-roots)))))
 
 (defun nvemacs--dates-key (path)
   "Return the dates-file key of PATH.
 The key is PATH relative to its watched directory, prefixed with that
 directory's name (\"notes/journal/a.txt\"), so it is the same on
-machines whose home directories differ.  A flat folder around that
+machines whose home directories differ.  A flat directory around that
 directory does not cover PATH, so adding one does not change the key."
   (or (cl-loop for dir in (nvemacs--watched-roots)
                when (and (string-prefix-p dir path)
@@ -1692,15 +1692,15 @@ Also sets `nvemacs--listed-dirs' and `nvemacs--listed-sisters'."
 (defun nvemacs-index-rebuild ()
   "Delete the index and build it from every note.
 Say how long it took; the home page shows it too.  If settings.eld,
-which holds the watched folders, could not be read, this refuses to
+which holds the watched directories, could not be read, this refuses to
 replace an index that can be used."
   (interactive)
   (nvemacs--comments-restore)            ; reads settings.eld: first
-  (nvemacs--folders-load-if-none)
-  (when (and (nvemacs--folders-unknown-p)
+  (nvemacs--directories-load-if-none)
+  (when (and (nvemacs--directories-unknown-p)
              (file-exists-p (nvemacs--index-path))
              (nvemacs--index-current-p))
-    (nvemacs--folders-require 'nvemacs-index-rebuild))
+    (nvemacs--directories-require 'nvemacs-index-rebuild))
   (when nvemacs--db (sqlite-close nvemacs--db) (setq nvemacs--db nil))
   (when (file-exists-p (nvemacs--index-path)) (delete-file (nvemacs--index-path)))
   (let* ((db (nvemacs--db))
@@ -1758,7 +1758,7 @@ and times, a batch per step), `list' (one directory per step), `compare'
 (defun nvemacs--plan-step (db p)
   "Do one bounded step of plan P against the index DB.
 Return non-nil when P is complete; its items are then in
-`nvemacs--pl-items'.  The folder comparison used to be one 50 ms piece;
+`nvemacs--pl-items'.  The directory comparison used to be one 50 ms piece;
 now no step blocks typing for long."
   (pcase (nvemacs--pl-stage p)
     ('known
@@ -1803,8 +1803,8 @@ now no step blocks typing for long."
        (unless (nvemacs--pl-files p)
          (setq nvemacs--skipped (cl-remove-if-not (lambda (s) (gethash (car s) listed))
                                                   nvemacs--skipped))
-         ;; With the folders unknown, nothing was listed: no note is gone.
-         (unless (nvemacs--folders-unknown-p)
+         ;; With the directories unknown, nothing was listed: no note is gone.
+         (unless (nvemacs--directories-unknown-p)
            (maphash (lambda (path _k) (push (cons path nil) (nvemacs--pl-items p))) known))
          (setf (nvemacs--pl-stage p) 'done)))))
   (eq (nvemacs--pl-stage p) 'done))
@@ -1861,7 +1861,7 @@ The directories are compared with the index by metadata only, and what
 changed is indexed again.  Return (NEW CHANGED DELETED), the counts.
 Background syncs use the same steps in idle slices."
   (interactive)
-  (nvemacs--folders-load-if-none)
+  (nvemacs--directories-load-if-none)
   (let ((db (nvemacs--db)) (new 0) (changed 0) (deleted 0)
         (nvemacs--sync-changes nil))        ; callers search again themselves
     (nvemacs--with-transaction db
@@ -1911,11 +1911,11 @@ of the two widths can differ (a title is at most 2 columns per char)."
 Comments are in the index or not, so only a rebuild can change that.
 Without one the index keeps what it holds, and notes indexed later
 follow it, so a search never sees half of them each way.  Nothing is
-offered when the watched folders are unknown: a rebuild would be refused."
+offered when the watched directories are unknown: a rebuild would be refused."
   (let ((indexed (nvemacs--comments-indexed-p)))
     (cond
      ((eq indexed (and nvemacs-search-comments t)) (setq nvemacs--comments-held nil))
-     ((nvemacs--folders-unknown-p) (setq nvemacs--comments-held (list indexed)))
+     ((nvemacs--directories-unknown-p) (setq nvemacs--comments-held (list indexed)))
      ((and (not noninteractive)
            (y-or-n-p (format "Comment search is now %s.  Rebuild the index to apply it? "
                              (if nvemacs-search-comments "on" "off"))))
@@ -1961,7 +1961,7 @@ rewritten in place."
 
 (defcustom nvemacs-sync-slice-ms 10
   "Longest stretch of background work, in milliseconds.
-Background work compares the folders with the index and indexes changed
+Background work compares the directories with the index and indexes changed
 notes; after this long, Emacs attends to typing again.  A key pressed
 meanwhile waits at most this long."
   :type 'integer
@@ -2079,7 +2079,7 @@ A logging failure is reported and never stops nvEmacs."
     (error
      (nvemacs--command-message
       (format "The %s log" kind)
-      (format "requires a writable data folder, and %s could not be written: %s"
+      (format "requires a writable data directory, and %s could not be written: %s"
               (nvemacs--short-path
                (expand-file-name (concat kind ".jsonl") (nvemacs--log-directory)))
               (nvemacs--error-reason err))
@@ -2878,16 +2878,16 @@ groups, and `nvemacs--query-bad' the first date that cannot be read."
   (if (stringp item) (concat "tag:" item) (nth 1 item)))
 
 (defvar nvemacs--dir-cache nil
-  "(DB . FOLDERS) for `dir:'.  See `nvemacs--dir-folders'.")
+  "(DB . DIRECTORIES) for `dir:'.  See `nvemacs--dir-directories'.")
 
-(defun nvemacs--dir-folders ()
-  "Return every folder holding a note, as (FOLDER FOLDED START).
-FOLDER is as stored, ending in `/'; FOLDED is it folded for matching.
-START is where in FOLDED the watched folder's own name begins, so a
-partial name can be kept from matching a folder above it.  Reading every
+(defun nvemacs--dir-directories ()
+  "Return every directory holding a note, as (DIRECTORY FOLDED START).
+DIRECTORY is as stored, ending in `/'; FOLDED is it folded for matching.
+START is where in FOLDED the watched directory's own name begins, so a
+partial name can be kept from matching a directory above it.  Reading every
 path takes ~95 ms on 42,460 notes, so the notelist is kept for this index
-and read again only when a note lands in a new folder
-\(`nvemacs--dir-note-added'), not on every save.  A folder left empty
+and read again only when a note lands in a new directory
+\(`nvemacs--dir-note-added'), not on every save.  A directory left empty
 matches no note, so it can stay."
   (let ((db (nvemacs--db)))
     (unless (eq (car nvemacs--dir-cache) db)
@@ -2898,7 +2898,7 @@ matches no note, so it can stay."
                          (lambda (a b) (> (length (car a)) (length (car b))))))
             ;; In Lisp: SQLite's rtrim(path, ...) to drop filenames was 2.4x
             ;; slower (213 ms against 89 ms on 42,460 notes, 2026-11-24).
-            (folders (let ((seen (make-hash-table :test #'equal)) (out nil))
+            (directories (let ((seen (make-hash-table :test #'equal)) (out nil))
                        (dolist (r (sqlite-select db "SELECT path FROM meta") (nreverse out))
                          (let ((f (file-name-directory (car r))))
                            (unless (gethash f seen) (puthash f t seen) (push f out)))))))
@@ -2909,24 +2909,24 @@ matches no note, so it can stay."
                                           (or (cdr (cl-find-if (lambda (r) (string-prefix-p (car r) f))
                                                                roots))
                                               (length folded))))
-                                  folders
-                                  ;; One fold for all: a temp buffer per folder costs more.
-                                  (and folders
-                                       (split-string (nvemacs--fold (mapconcat #'identity folders "\n"))
+                                  directories
+                                  ;; One fold for all: a temp buffer per directory costs more.
+                                  (and directories
+                                       (split-string (nvemacs--fold (mapconcat #'identity directories "\n"))
                                                      "\n")))))))
     (cdr nvemacs--dir-cache)))
 
 (defun nvemacs--dir-note-added (db path)
-  "Note PATH was indexed in DB: forget the folder list if PATH's folder is new."
+  "Note PATH was indexed in DB: drop the directory list if its directory is new."
   (when (and (eq (car nvemacs--dir-cache) db)
              (not (assoc (file-name-directory path) (cdr nvemacs--dir-cache))))
     (setq nvemacs--dir-cache nil)))
 
 (defun nvemacs--dir-match-p (v folded start)
-  "Non-nil if `dir:V' matches a folder, FOLDED, with its watched name at START.
+  "Non-nil if `dir:V' matches a directory, FOLDED, with its watched name at START.
 A trailing `/' means whole names, which may be anywhere in the path.
-Otherwise the last part of V starts a folder name at or inside the
-watched folder, and any parts before it are the folders right above."
+Otherwise the last part of V starts a directory name at or inside the
+watched directory, and any parts before it are the directories right above."
   (let ((s (concat "/" v)))
     (if (string-suffix-p "/" v)
         (string-search s folded)
@@ -2938,7 +2938,7 @@ watched folder, and any parts before it are the folders right above."
 
 (defun nvemacs--dir-anchor (v)
   "Return `dir:V' as a folded full path when V starts with / or ~, else nil.
-The folders in it are resolved through symlinks, as stored paths are."
+The directories in it are resolved through symlinks, as stored paths are."
   (when (string-match-p "\\`[/~]" v)
     (let* ((whole (or (string-suffix-p "/" v) (member v '("~"))))
            (full (expand-file-name v))
@@ -2950,16 +2950,16 @@ The folders in it are resolved through symlinks, as stored paths are."
 
 (defun nvemacs--dir-condition (v)
   "Return (CONDITION . ARGS) on `path' for the notes `dir:V' matches.
-Each matching folder is a range of paths, which covers its subfolders."
+Each matching directory is a range of paths, which covers its subdirectories."
   (let* ((anchor (nvemacs--dir-anchor v))
-         (hits (sort (cl-loop for (f folded start) in (nvemacs--dir-folders)
+         (hits (sort (cl-loop for (f folded start) in (nvemacs--dir-directories)
                               when (if anchor
                                        (string-prefix-p anchor folded)
                                      (nvemacs--dir-match-p v folded start))
                               collect f)
                      #'string<))
          (top nil))
-    ;; A folder inside one already listed adds nothing.
+    ;; A directory inside one already listed adds nothing.
     (dolist (f hits) (unless (and top (string-prefix-p (car top) f)) (push f top)))
     (if (null top)
         (cons "0" nil)
@@ -3072,7 +3072,7 @@ In a flat one, it must be right in it, as for `nvemacs--list-dir'."
        (not (nvemacs--malformed-path-p path))
        (member (downcase (or (file-name-extension path) "")) nvemacs-import-extensions)
        (cl-some (lambda (d)
-                  (let ((root (nvemacs--folder-path d)))
+                  (let ((root (nvemacs--directory-path d)))
                     (and (file-in-directory-p path root)
                          (or (not (nvemacs--flat-root-p root))
                              (file-equal-p (file-name-directory (file-truename path)) root)))))
@@ -3084,10 +3084,10 @@ This happens always, even when size and mtime look unchanged: a tag
 edit can keep both.  Only the note's row in the notelist changes: it moves
 to the top (redrawing every listed row after each auto-save stalled
 typing).  WAS is the path the note had, if it has just been moved.
-With the watched folders unknown, do nothing: the note's Added date is
-kept under its folder's name, and would be looked for under another.
-The first check that knows the folders reads the note again."
-  (when (and nvemacs--db (not (nvemacs--folders-unknown-p)))
+With the watched directories unknown, do nothing: the note's Added date is
+kept under its directory's name, and would be looked for under another.
+The first check that knows the directories reads the note again."
+  (when (and nvemacs--db (not (nvemacs--directories-unknown-p)))
     (let* ((db nvemacs--db)
            (path (nvemacs--canonical-path path))
            (attrs (file-attributes path))
@@ -3508,12 +3508,12 @@ change the window being drawn, so the change waits for a timer."
   "Non-nil once the cursor left the notelist for another window.")
 
 (defun nvemacs--selection-changed (win)
-  "Rescan the folders when the cursor comes back to the notelist.
+  "Rescan the directories when the cursor comes back to the notelist.
 This is a buffer-local `window-selection-change-functions' of
 *nvEmacs*; WIN is its window, just selected or deselected.  Coming back
 to the notelist from another window (a note, F8, a click) rescans the
-folders at the next idle moment: another program may have rewritten a
-note in place while Emacs kept focus, which no folder event reports.  A
+directories at the next idle moment: another program may have rewritten a
+note in place while Emacs kept focus, which no directory event reports.  A
 trip to the minibuffer does not count."
   (if (eq win (selected-window))
       (when nvemacs--away
@@ -3932,7 +3932,7 @@ That is `nvemacs-state-file', or state.eld in `nvemacs-data-directory'."
 
 (defcustom nvemacs-settings-file nil
   "Choices made in nvEmacs (settings.eld); nil = in `nvemacs-data-directory'.
-Unlike state.eld, keep this file: it holds the watched folders."
+Unlike state.eld, keep this file: it holds the watched directories."
   :type '(choice (const nil) file)
   :package-version '(nvemacs . "0.0.5"))
 
@@ -3946,18 +3946,18 @@ nvEmacs keeps the choices made in it there, never in the init file."
 For the rest of the session nvEmacs reads no settings from it and writes
 none to it, so the damaged file cannot be replaced.")
 
-(defun nvemacs--folders-unknown-p ()
-  "Non-nil when the watched folders are in a settings.eld that cannot be read.
-The index must then keep its notes: with no folders, every note looks
-as if it were gone.  Folders set in the init file are always known."
+(defun nvemacs--directories-unknown-p ()
+  "Non-nil when the watched directories are in a settings.eld that cannot be read.
+The index must then keep its notes: with no directories, every note looks
+as if it were gone.  Directories set in the init file are always known."
   (and nvemacs--settings-read-only (null nvemacs-watched-directories)))
 
-(defun nvemacs--folders-require (command)
-  "Refuse COMMAND when the watched folders are unknown."
-  (when (nvemacs--folders-unknown-p)
+(defun nvemacs--directories-require (command)
+  "Refuse COMMAND when the watched directories are unknown."
+  (when (nvemacs--directories-unknown-p)
     (nvemacs--command-error
      command
-     (format "requires your watched folders, and %s, which holds them, could not be read"
+     (format "requires your watched directories, and %s, which holds them, could not be read"
              (abbreviate-file-name (nvemacs--settings-file)))
      "Fix or move that file, then restart Emacs")))
 
@@ -3999,7 +3999,7 @@ one list of (KEY . VALUE) pairs is damaged."
 
 (defun nvemacs--settings-damaged-help (f reason new)
   "The help for `nvemacs--settings-damaged': F, REASON and the name NEW in full."
-  (format "nvEmacs cannot read its settings file, which holds your watched folders:
+  (format "nvEmacs cannot read its settings file, which holds your watched directories:
 
   %s
   (%s)
@@ -4007,12 +4007,12 @@ one list of (KEY . VALUE) pairs is damaged."
 No choice changes your notes.
 
 m  Move the file to %s, in the same
-   folder, and start a new settings.eld.  Unless your init file sets
-   your folders, nvEmacs asks for them.  Notes in a folder you leave out
+   directory, and start a new settings.eld.  Unless your init file sets
+   your directories, nvEmacs asks for them.  Notes in a directory you leave out
    leave the index.
 
 l  Load without settings.  Notes already in the index can be searched.
-   Unless your init file sets your folders, the index is not updated.
+   Unless your init file sets your directories, the index is not updated.
    settings.eld is not changed.  Once you have repaired it, restart
    Emacs.
 
@@ -4098,7 +4098,7 @@ An old copy of a moved key in state.eld is removed, so it cannot come back."
     (nvemacs--private-directory (file-name-directory f))
     (with-temp-buffer
       (insert ";; nvEmacs settings: the choices made in nvEmacs (written by nvEmacs).\n"
-              ";; Keep this file: it holds your watched folders.\n")
+              ";; Keep this file: it holds your watched directories.\n")
       (let ((print-escape-newlines t)) (prin1 all (current-buffer)))
       (insert "\n")
       (nvemacs--write-file f)))
@@ -5442,8 +5442,8 @@ are not known to be safe (see `enable-local-variables')."
         (when font-lock-mode (font-lock-flush))))))
 
 (defconst nvemacs--docs-header
-  " nvEmacs docs · read-only: an upgrade replaces this folder"
-  "The header line of a note in nvEmacs's docs folder.
+  " nvEmacs docs · read-only: an upgrade replaces this directory"
+  "The header line of a note in nvEmacs's docs directory.
 Emacs's own \"Buffer is read-only\" does not say why.")
 
 (defun nvemacs--visit (path &optional preview)
@@ -5957,7 +5957,7 @@ there was a layout to restore."
 (defun nvemacs-quit ()
   "Exit nvEmacs and restore this frame's layout from before `nvemacs'.
 The notes nvEmacs opened are written if their text changed, and closed
-unless a window still shows them.  Its folder watches,
+unless a window still shows them.  Its directory watches,
 timers and save hook stop.
 \\[nvemacs-searchbar-return] or \\[nvemacs] starts it again.
 While another frame still shows nvEmacs, only this frame is left and
@@ -6019,8 +6019,8 @@ and close the placeholder and the unmodified notes nvEmacs opened
 
 (defcustom nvemacs-new-note-directory nil
   "Directory where new notes go.
-nil means the folder chosen with `nvemacs-index-folder-new-notes', else
-the first watched folder nvEmacs may write in (never its docs folder).
+nil means the directory chosen with `nvemacs-index-directory-new-notes', else
+the first watched directory nvEmacs may write in (never its docs directory).
 It must be inside a watched directory, or nvEmacs could not find the
 note again."
   :type '(choice (const nil) directory)
@@ -6030,79 +6030,79 @@ note again."
   (file-name-directory (or load-file-name buffer-file-name default-directory))
   "Directory nvemacs.el was loaded from.")
 
-;;;; The docs folder: watched at first, read-only
+;;;; The docs directory: watched at first, read-only
 
-(defun nvemacs--docs-folder ()
-  "The docs/ folder installed beside nvemacs.el, as a directory name, or nil.
+(defun nvemacs--docs-directory ()
+  "The docs/ directory installed beside nvemacs.el, as a directory name, or nil.
 A first start watches it, so the manual can be searched at once."
   (let ((d (expand-file-name "docs/" nvemacs--directory)))
     (and (file-directory-p d) (file-name-as-directory (abbreviate-file-name d)))))
 
 (defun nvemacs--docs-path-p (path)
-  "Non-nil if PATH is in nvEmacs's docs folder.
-An upgrade replaces that folder, so nvEmacs never writes in it: its
+  "Non-nil if PATH is in nvEmacs's docs directory.
+An upgrade replaces that directory, so nvEmacs never writes in it: its
 notes open read-only and no note is created, moved or renamed there."
-  (let ((d (nvemacs--docs-folder)))
+  (let ((d (nvemacs--docs-directory)))
     (and d path
          (string-prefix-p (file-name-as-directory (file-truename d))
                           (file-truename (expand-file-name path))))))
 
 (defun nvemacs--check-writable (command path)
-  "Signal an error from COMMAND if note PATH is in the docs folder."
+  "Signal an error from COMMAND if note PATH is in the docs directory."
   (when (nvemacs--docs-path-p path)
     (nvemacs--command-error
      command
-     (format "requires a note outside nvEmacs's docs folder, and %s is in it (an upgrade replaces that folder)"
+     (format "requires a note outside nvEmacs's docs directory, and %s is in it (an upgrade replaces that directory)"
              (file-name-nondirectory path))
-     "Choose a note in your own notes folder")))
+     "Choose a note in your own notes directory")))
 
-(defun nvemacs--writable-folders ()
-  "The watched folders nvEmacs may write in: all but the docs folder."
+(defun nvemacs--writable-directories ()
+  "The watched directories nvEmacs may write in: all but the docs directory."
   (cl-remove-if #'nvemacs--docs-path-p nvemacs-watched-directories))
 
-(defun nvemacs--folders-sorted (list)
-  "LIST in the order nvEmacs keeps and shows the watched folders.
-The user's folders come in alphabetical order, ignoring case, and the
-docs folder after them: the order folders were entered in means nothing
-once the folder for new notes is its own setting."
+(defun nvemacs--directories-sorted (list)
+  "LIST in the order nvEmacs keeps and shows the watched directories.
+The user's directories come in alphabetical order, ignoring case, and the
+docs directory after them: the order directories were entered in means nothing
+once the directory for new notes is its own setting."
   (append (sort (copy-sequence (cl-remove-if #'nvemacs--docs-path-p list))
                 (lambda (a b) (string< (downcase a) (downcase b))))
           (cl-remove-if-not #'nvemacs--docs-path-p list)))
 
 (defun nvemacs--new-notes-due (list)
-  "The folder for new notes to keep with the watched folders LIST.
-That is the one kept already; or the folder in LIST that replaced it,
-watched with its subfolders; else the first folder in LIST nvEmacs may
+  "The directory for new notes to keep with the watched directories LIST.
+That is the one kept already; or the directory in LIST that replaced it,
+watched with its subdirectories; else the first directory in LIST nvEmacs may
 write in, which at a first start is the first one entered."
-  (let ((chosen (nvemacs--setting 'new-note-folder))
+  (let ((chosen (nvemacs--setting 'new-note-directory))
         (writable (cl-remove-if #'nvemacs--docs-path-p list)))
     (or (car (member chosen writable))
         (and chosen
              (cl-find-if (lambda (w) (and (file-in-directory-p chosen w)
-                                          (not (nvemacs--flat-root-p (nvemacs--folder-path w)))))
+                                          (not (nvemacs--flat-root-p (nvemacs--directory-path w)))))
                          writable))
         (car writable))))
 
 (defun nvemacs--new-notes-where ()
-  "The folder new notes go in, or nil if there is none.
+  "The directory new notes go in, or nil if there is none.
 That is `nvemacs-new-note-directory' if the init file sets it, else the
-folder kept in settings.eld (see `nvemacs-index-folder-new-notes'), else
-the first watched folder nvEmacs may write in."
-  (let ((writable (nvemacs--writable-folders)))
+directory kept in settings.eld (see `nvemacs-index-directory-new-notes'), else
+the first watched directory nvEmacs may write in."
+  (let ((writable (nvemacs--writable-directories)))
     (or (and nvemacs-new-note-directory
              (file-name-as-directory (abbreviate-file-name
                                       (expand-file-name nvemacs-new-note-directory))))
-        (car (member (nvemacs--setting 'new-note-folder) writable))
+        (car (member (nvemacs--setting 'new-note-directory) writable))
         (car writable))))
 
-(defun nvemacs--new-notes-folder (command)
-  "The folder new notes go in, or an error from COMMAND if there is none.
+(defun nvemacs--new-notes-directory (command)
+  "The directory new notes go in, or an error from COMMAND if there is none.
 See `nvemacs--new-notes-where'."
   (or (nvemacs--new-notes-where)
       (nvemacs--command-error
        command
-       "requires a notes folder nvEmacs may write in, and only its docs folder is watched"
-       "Add your notes folder with M-x nvemacs-index-folder-add and then re-run the command")))
+       "requires a notes directory nvEmacs may write in, and only its docs directory is watched"
+       "Add your notes directory with M-x nvemacs-index-directory-add and then re-run the command")))
 
 (defconst nvemacs--shipped-templates (expand-file-name "templates/" nvemacs--directory)
   "The templates shipped with nvEmacs: the home pages, and styles/.")
@@ -6110,7 +6110,7 @@ See `nvemacs--new-notes-where'."
 (defcustom nvemacs-template-directory nvemacs--shipped-templates
   "Directory of your templates: the home page, and styles/ for new notes.
 The default is the templates shipped with nvEmacs.  A home page template
-not found here is taken from the shipped ones; a styles/ folder here
+not found here is taken from the shipped ones; a styles/ directory here
 replaces the shipped styles.  Keep it outside the watched directories, or
 in a hidden subdirectory, so the templates are not indexed as notes."
   :type 'directory
@@ -6118,7 +6118,7 @@ in a hidden subdirectory, so the templates are not indexed as notes."
 
 (defun nvemacs--template-file (name)
   "NAME in `nvemacs-template-directory', else among the shipped templates.
-NAME ending in / is a folder.  Return nil if neither has it."
+NAME ending in / is a directory.  Return nil if neither has it."
   (let ((ok (if (directory-name-p name) #'file-directory-p #'file-readable-p)))
     (cl-find-if ok (delete-dups
                     (delq nil (list (and nvemacs-template-directory
@@ -6188,26 +6188,26 @@ cut at a character boundary."
     (replace-regexp-in-string "[-_]+\\'" "" name)))
 
 (defun nvemacs--style-directory (style)
-  "Return the directory where notes of STYLE go (`nvemacs--style-folder').
-Without a folder for new notes, signal the error that says how to add one."
-  (or (nvemacs--style-folder style)
-      (nvemacs--new-notes-folder 'nvemacs-note-new)))
+  "Return the directory for notes of STYLE, as `nvemacs--style-directory-if-any'.
+Without a directory for new notes, signal the error that says how to add one."
+  (or (nvemacs--style-directory-if-any style)
+      (nvemacs--new-notes-directory 'nvemacs-note-new)))
 
 ;;;; Styles: the template files in styles/
 ;;
-;; Each file in the styles/ folder of the template directory is a style,
+;; Each file in the styles/ directory of the template directory is a style,
 ;; named by its file name: journal.org is the journal style.  Its first
 ;; lines may be settings, `nvemacs-KEY: VALUE', left out of the note; the
 ;; block ends at the first other line.  The rest is the new note's text,
 ;; copied as written with its placeholders filled.  The user's decision,
 ;; 2026-11-29: a new kind of note is one new file.
 
-(defconst nvemacs--style-settings '("filename" "key" "folder")
+(defconst nvemacs--style-settings '("filename" "key" "directory")
   "The settings a style file may have, as `nvemacs-NAME:' lines.")
 
 (defun nvemacs--style-read (file)
   "Read the style FILE.  Return the style, a plist, or a string: the problem.
-The plist has :name, :file, :ext, :filename, :key, :folder and :text;
+The plist has :name, :file, :ext, :filename, :key, :directory and :text;
 :key is a string here (see `nvemacs--styles')."
   (let ((ext (file-name-extension file))
         (shown (nvemacs--short-path file)))
@@ -6235,7 +6235,7 @@ The plist has :name, :file, :ext, :filename, :key, :folder and :text;
 
 (defun nvemacs--styles ()
   "The styles, by name, and their problems: (STYLES . PROBLEMS).
-STYLES come from the styles/ folder of `nvemacs-template-directory', or
+STYLES come from the styles/ directory of `nvemacs-template-directory', or
 the shipped one; a style's :key is its character.  PROBLEMS is an alist
 \(NAME . TEXT).  A file with a problem is not a style; a key that is
 taken or not one letter or digit gives way to the next free digit."
@@ -6254,7 +6254,7 @@ taken or not one letter or digit gives way to the next free digit."
               (t (push r styles)))))
     (setq styles
           (cl-remove-if (lambda (st)
-                          (let ((why (nvemacs--style-folder-problem st)))
+                          (let ((why (nvemacs--style-directory-problem st)))
                             (when why (push (cons (plist-get st :name) why) problems))))
                         (nreverse styles)))
     ;; The keys the files ask for, in name order; then free digits.
@@ -6290,28 +6290,28 @@ taken or not one letter or digit gives way to the next free digit."
                     styles)))
     (cons styles (nreverse problems))))
 
-(defun nvemacs--style-folder (style)
-  "The folder STYLE's notes go in, or nil without a folder for new notes.
-`nvemacs-folder:' is inside the folder for new notes; a full path is
+(defun nvemacs--style-directory-if-any (style)
+  "The directory STYLE's notes go in, or nil without a directory for new notes.
+`nvemacs-directory:' is inside the directory for new notes; a full path is
 used as written."
-  (let ((base (nvemacs--new-notes-where)) (d (plist-get style :folder)))
+  (let ((base (nvemacs--new-notes-where)) (d (plist-get style :directory)))
     (cond ((and d (file-name-absolute-p (substitute-in-file-name d)))
            (file-name-as-directory (expand-file-name (substitute-in-file-name d))))
           (base (file-name-as-directory
                  (if d (expand-file-name d (expand-file-name base)) (expand-file-name base)))))))
 
-(defun nvemacs--style-folder-problem (style)
-  "Why STYLE cannot be offered because of its folder, or nil.
-Its notes must land inside a watched folder, and not the docs folder."
-  (let ((dir (and (plist-get style :folder) (nvemacs--style-folder style))))
+(defun nvemacs--style-directory-problem (style)
+  "Why STYLE cannot be offered because of its directory, or nil.
+Its notes must land inside a watched directory, and not the docs directory."
+  (let ((dir (and (plist-get style :directory) (nvemacs--style-directory-if-any style))))
     (when dir
       (let ((probe (expand-file-name (concat "x." (plist-get style :ext)) dir)))
         (cond ((nvemacs--docs-path-p probe)
-               (format "%s has nvemacs-folder: %s, which is in nvEmacs's docs folder"
-                       (nvemacs--short-path (plist-get style :file)) (plist-get style :folder)))
+               (format "%s has nvemacs-directory: %s, which is in nvEmacs's docs directory"
+                       (nvemacs--short-path (plist-get style :file)) (plist-get style :directory)))
               ((not (nvemacs--watched-note-p probe))
-               (format "%s has nvemacs-folder: %s, which is not inside a watched folder"
-                       (nvemacs--short-path (plist-get style :file)) (plist-get style :folder))))))))
+               (format "%s has nvemacs-directory: %s, which is not inside a watched directory"
+                       (nvemacs--short-path (plist-get style :file)) (plist-get style :directory))))))))
 
 (defun nvemacs--style-named (name styles)
   "The style called NAME among STYLES, or nil."
@@ -6345,7 +6345,7 @@ names it, so no note is made silently in another style.  ALL is
    (format "requires a style for new notes, and %s has none"
            (abbreviate-file-name (or (nvemacs--template-file "styles/")
                                      (expand-file-name "styles/" nvemacs-template-directory))))
-   "Add a template file to the styles/ folder of nvemacs-template-directory"))
+   "Add a template file to the styles/ directory of nvemacs-template-directory"))
 
 (defun nvemacs--existing-file (dir name)
   "Path of NAME in DIR compared case-insensitively (APFS), or nil."
@@ -6411,7 +6411,7 @@ into: nothing is written for a note abandoned empty (auto-save writes
 it once modified), and one closed as it started, its typing undone,
 goes to the Trash."
   (interactive (list (nvemacs--searchbar-title)))
-  (nvemacs--folders-require 'nvemacs-note-new)
+  (nvemacs--directories-require 'nvemacs-note-new)
   (nvemacs--history-end 'opened)
   (let* ((style (or style (nvemacs--style-default 'nvemacs-note-new)))
          (time (nvemacs--clock))
@@ -6424,9 +6424,9 @@ goes to the Trash."
     (unless (nvemacs--watched-note-p path)
       (nvemacs--command-error
        'nvemacs-note-new
-       (format "requires a note type in a watched folder, and %s is not"
+       (format "requires a note type in a watched directory, and %s is not"
                (nvemacs--short-path path))
-       "Check the folder for new notes and the style's nvemacs-folder line, and then re-run the command"))
+       "Check the directory for new notes and the style's nvemacs-directory line, and then re-run the command"))
     (when (or existing (file-directory-p dir)
               (and (y-or-n-p (format "%s does not exist.  Create it (n cancels)? "
                                      (abbreviate-file-name dir)))
@@ -6472,15 +6472,15 @@ the default style, comes first."
      (mapconcat
       (lambda (s)
         (let* ((ext (plist-get s :ext))
-               (file (concat (plist-get s :folder)
+               (file (concat (plist-get s :directory)
                              (nvemacs--style-filename (plist-get s :filename) title time ext)
                              "." ext))
-               (dir (nvemacs--style-folder s)))
+               (dir (nvemacs--style-directory-if-any s)))
           (format "  [%s] %s   %s%s"
                   (if (plist-get s :key) (string (plist-get s :key)) "-")
                   (string-pad (funcall label s) width) file
                   (if (and dir (not (file-directory-p dir)))
-                      (format "   (%s does not exist yet)" (plist-get s :folder))
+                      (format "   (%s does not exist yet)" (plist-get s :directory))
                     ""))))
       ordered "\n")
      (if (cdr all)
@@ -6613,7 +6613,7 @@ It is written when the cursor leaves the row.")
 (defun nvemacs--note-attach ()
   "Start looking after this note's edits.
 Emacs's own auto-save goes off here while nvEmacs's temp file does its
-job: with edits waiting it would put a #note# file in the notes folder,
+job: with edits waiting it would put a #note# file in the notes directory,
 where a sync service would pick it up."
   (setq nvemacs--attached t)
   (pcase-dolist (`(,hook . ,fn) nvemacs--note-hooks) (add-hook hook fn nil t))
@@ -7061,9 +7061,9 @@ The note's file is written as usual: when the cursor leaves the note."
     ;; The file names where it would write: never outside the notes.
     (unless (nvemacs--watched-note-p path)
       (nvemacs--command-error
-       'nvemacs-edits-use (format "requires a note in a watched folder, and %s is not"
+       'nvemacs-edits-use (format "requires a note in a watched directory, and %s is not"
                                   (nvemacs--short-path path))
-       "Add its folder to nvemacs-watched-directories and then re-run the command"))
+       "Add its directory to nvemacs-watched-directories and then re-run the command"))
     (let ((buf (nvemacs--visit path)))
       (with-current-buffer buf
         (when (buffer-modified-p)
@@ -7521,7 +7521,7 @@ that fails says so; the search itself is not affected."
         "The search history"
         (format "requires a file it can write, and %s could not be written: %s"
                 (nvemacs--short-path (nvemacs--history-file)) (nvemacs--error-reason err))
-        "Check that folder, or set nvemacs-searchbar-history-file")))))
+        "Check that directory, or set nvemacs-searchbar-history-file")))))
 
 (defun nvemacs--history-end (how)
   "End the search in progress, recorded as ended HOW.
@@ -7940,80 +7940,80 @@ edits those notes."
     (pop-to-buffer buf)
     file))
 
-;;;; Watched folders
+;;;; Watched directories
 ;;
-;; nvEmacs keeps the watched folders in settings.eld and asks for them at
+;; nvEmacs keeps the watched directories in settings.eld and asks for them at
 ;; its first start.  A list set in the init file wins instead, and the
 ;; commands here then say to change it there: two places setting it, each
 ;; winning some of the time, could not be explained.
 
-(defconst nvemacs--large-folder 20000
-  "Files in a folder being added at which nvEmacs warns that it is large.")
+(defconst nvemacs--large-directory 20000
+  "Files in a directory being added at which nvEmacs warns that it is large.")
 
-(defvar nvemacs--folders-from-init nil
-  "Non-nil when the watched folders were set in the init file.")
-(defvar nvemacs--folders-kept nil
+(defvar nvemacs--directories-from-init nil
+  "Non-nil when the watched directories were set in the init file.")
+(defvar nvemacs--directories-kept nil
   "The list nvEmacs set from settings.eld, to tell it from an init-file value.")
 
-(defun nvemacs--folders-load ()
-  "Use the watched folders kept in settings.eld, unless the init file set some."
+(defun nvemacs--directories-load ()
+  "Use the watched directories kept in settings.eld, unless the init file set some."
   (if (and nvemacs-watched-directories
-           (not (equal nvemacs-watched-directories nvemacs--folders-kept)))
-      (setq nvemacs--folders-from-init t
-            nvemacs--flat-folders nil)
-    (let ((kept (nvemacs--setting 'watched-folders))
-          (flat (nvemacs--setting 'flat-folders)))
-      (setq nvemacs--folders-from-init nil
+           (not (equal nvemacs-watched-directories nvemacs--directories-kept)))
+      (setq nvemacs--directories-from-init t
+            nvemacs--flat-directories nil)
+    (let ((kept (nvemacs--setting 'watched-directories))
+          (flat (nvemacs--setting 'flat-directories)))
+      (setq nvemacs--directories-from-init nil
             nvemacs-watched-directories kept
-            nvemacs--folders-kept kept
-            nvemacs--flat-folders (cl-remove-if-not (lambda (d) (member d flat)) kept))
-      ;; Kept by a version before sorting, or with no folder for new notes:
-      ;; save both now, the folder from the order the user entered them in.
+            nvemacs--directories-kept kept
+            nvemacs--flat-directories (cl-remove-if-not (lambda (d) (member d flat)) kept))
+      ;; Kept by a version before sorting, or with no directory for new notes:
+      ;; save both now, the directory from the order the user entered them in.
       (when (and kept (not nvemacs--settings-read-only)
-                 (or (not (equal kept (nvemacs--folders-sorted kept)))
-                     (not (equal (nvemacs--setting 'new-note-folder)
+                 (or (not (equal kept (nvemacs--directories-sorted kept)))
+                     (not (equal (nvemacs--setting 'new-note-directory)
                                  (nvemacs--new-notes-due kept)))))
-        (nvemacs--folders-set kept)))))
+        (nvemacs--directories-set kept)))))
 
-(defun nvemacs--folders-load-if-none ()
-  "Load the watched folders if none are set, as before the first start.
+(defun nvemacs--directories-load-if-none ()
+  "Load the watched directories if none are set, as before the first start.
 With none set, an index command would take every note out of the index."
-  (unless nvemacs-watched-directories (nvemacs--folders-load)))
+  (unless nvemacs-watched-directories (nvemacs--directories-load)))
 
-(defun nvemacs--folders-check-own (command)
-  "Refuse COMMAND unless nvEmacs keeps the watched folders and knows them.
+(defun nvemacs--directories-check-own (command)
+  "Refuse COMMAND unless nvEmacs keeps the watched directories and knows them.
 It does not keep them when the init file sets them.  Checked before
 anything is asked or changed."
-  (nvemacs--folders-require command)
-  (when nvemacs--folders-from-init
+  (nvemacs--directories-require command)
+  (when nvemacs--directories-from-init
     (nvemacs--command-error
      command
-     (concat "requires watched folders that nvEmacs keeps, and nvemacs-watched-directories "
+     (concat "requires watched directories that nvEmacs keeps, and nvemacs-watched-directories "
              "is set in your init file (by setq, use-package :custom or Customize)")
-     "Change the folders there, or delete that setting and restart Emacs so nvEmacs can keep them")))
+     "Change the directories there, or delete that setting and restart Emacs so nvEmacs can keep them")))
 
-(cl-defun nvemacs--folders-set (list &optional (flat nvemacs--flat-folders))
-  "Make LIST the watched folders and keep it in settings.eld, sorted.
-FLAT, by default unchanged, is the ones whose subfolders are not
+(cl-defun nvemacs--directories-set (list &optional (flat nvemacs--flat-directories))
+  "Make LIST the watched directories and keep it in settings.eld, sorted.
+FLAT, by default unchanged, is the ones whose subdirectories are not
 watched; any not in LIST are dropped.
-The folder for new notes is kept beside it (`nvemacs--new-notes-due'):
-the first folder of LIST nvEmacs may write in, unless one is kept and
+The directory for new notes is kept beside it (`nvemacs--new-notes-due'):
+the first directory of LIST nvEmacs may write in, unless one is kept and
 still watched."
-  (let ((sorted (nvemacs--folders-sorted list)))
+  (let ((sorted (nvemacs--directories-sorted list)))
     (setq nvemacs-watched-directories sorted
-          nvemacs--folders-kept sorted
-          nvemacs--flat-folders (cl-remove-if-not (lambda (d) (member d flat)) sorted))
+          nvemacs--directories-kept sorted
+          nvemacs--flat-directories (cl-remove-if-not (lambda (d) (member d flat)) sorted))
     ;; The flat ones first: stopped between the two, nvEmacs must not
-    ;; find a new flat folder kept as one to index with its subfolders.
-    (unless (equal nvemacs--flat-folders (nvemacs--setting 'flat-folders))
-      (nvemacs--setting-put 'flat-folders nvemacs--flat-folders))
-    (nvemacs--setting-put 'watched-folders sorted)
+    ;; find a new flat directory kept as one to index with its subdirectories.
+    (unless (equal nvemacs--flat-directories (nvemacs--setting 'flat-directories))
+      (nvemacs--setting-put 'flat-directories nvemacs--flat-directories))
+    (nvemacs--setting-put 'watched-directories sorted)
     (let ((due (nvemacs--new-notes-due list)))
-      (unless (equal due (nvemacs--setting 'new-note-folder))
-        (nvemacs--setting-put 'new-note-folder due)))))
+      (unless (equal due (nvemacs--setting 'new-note-directory))
+        (nvemacs--setting-put 'new-note-directory due)))))
 
-(defun nvemacs--folders-applied ()
-  "Bring the index, and a running nvEmacs, up to date with the folders."
+(defun nvemacs--directories-applied ()
+  "Bring the index, and a running nvEmacs, up to date with the directories."
   (when (or nvemacs--db (file-exists-p (nvemacs--index-path)))
     (nvemacs-index-reconcile))
   (when (get-buffer nvemacs--buffer-name)
@@ -8022,11 +8022,11 @@ still watched."
     (with-current-buffer nvemacs--buffer-name (nvemacs--search))))
 
 (defun nvemacs--count-files (dir limit &optional flat)
-  "Count the files in DIR and its subfolders, stopping at LIMIT.
+  "Count the files in DIR and its subdirectories, stopping at LIMIT.
 With FLAT, count only those right in DIR.
 Only names are read: a name with an extension is taken as a file without
 asking the disk, which costs about 8 µs a name (437,264 in 3.4 s,
-measured 2026-11-24).  Hidden folders are skipped, as when indexing."
+measured 2026-11-24).  Hidden directories are skipped, as when indexing."
   (let ((todo (list dir)) (n 0))
     (catch 'full
       (while todo
@@ -8042,27 +8042,27 @@ measured 2026-11-24).  Hidden folders are skipped, as when indexing."
             (when (>= n limit) (throw 'full n))))))
     n))
 
-(defun nvemacs--folder-add-1 (dir command &optional flat)
-  "Add DIR to the watched folders for COMMAND, checking it with the user.
-With FLAT, its subfolders are not watched.  A folder watched the other
+(defun nvemacs--directory-add-1 (dir command &optional flat)
+  "Add DIR to the watched directories for COMMAND, checking it with the user.
+With FLAT, its subdirectories are not watched.  A directory watched the other
 way is switched, if the user agrees.  Return non-nil if the watched
-folders changed."
+directories changed."
   (let* ((dir (file-name-as-directory (abbreviate-file-name (expand-file-name dir))))
          (said-no (lambda (what) (message "nvEmacs: %s not %s" dir what) nil)))
     (if (and (not (file-directory-p dir))
              (not (y-or-n-p (format "%s does not exist.  Create it (n cancels, in case of a typo)? " dir))))
         (funcall said-no "added")
       (unless (file-directory-p dir) (make-directory dir t))
-      (let* ((td (nvemacs--folder-path dir))
+      (let* ((td (nvemacs--directory-path dir))
              (same (cl-find td nvemacs-watched-directories
-                            :key #'nvemacs--folder-path :test #'equal))
+                            :key #'nvemacs--directory-path :test #'equal))
              (switch (and same (if flat
                                    (not (nvemacs--flat-root-p td))
-                                 (member same nvemacs--flat-folders))))
-             ;; A flat folder does not cover the folders in it.
+                                 (member same nvemacs--flat-directories))))
+             ;; A flat directory does not cover the directories in it.
              (covering (and (not same)
                             (cl-find-if (lambda (w)
-                                          (let ((root (nvemacs--folder-path w)))
+                                          (let ((root (nvemacs--directory-path w)))
                                             (and (string-prefix-p root td)
                                                  (not (nvemacs--flat-root-p root)))))
                                         nvemacs-watched-directories)))
@@ -8070,155 +8070,161 @@ folders changed."
              (inside (and (not flat)
                           (cl-remove-if-not (lambda (w)
                                               (and (not (equal w same))
-                                                   (string-prefix-p td (nvemacs--folder-path w))))
+                                                   (string-prefix-p td (nvemacs--directory-path w))))
                                             nvemacs-watched-directories)))
              (kept (cl-remove-if (lambda (w) (member w inside)) nvemacs-watched-directories)))
         (cond
          ((and same (not switch))
           (nvemacs--command-error
            command
-           (format "requires a folder not watched yet, and %s is already watched%s" dir
-                   (if flat ", without its subfolders" ""))
-           "Choose another folder"))
+           (format "requires a directory not watched yet, and %s is already watched%s" dir
+                   (if flat ", without its subdirectories" ""))
+           "Choose another directory"))
          (covering
           (nvemacs--command-error
            command
-           (format "requires a folder not watched yet, and %s is inside the watched folder %s"
+           (format "requires a directory not watched yet, and %s is inside the watched directory %s"
                    dir covering)
-           "Choose another folder"))
+           "Choose another directory"))
          ((and switch
                (not (y-or-n-p
                      (format (if flat
-                                 "%s is watched with its subfolders.  Stop watching the subfolders (no file changes)? "
-                               "%s is watched without its subfolders.  Watch them too? ")
+                                 "%s is watched with its subdirectories.  Stop watching the subdirectories (no file changes)? "
+                               "%s is watched without its subdirectories.  Watch them too? ")
                              dir))))
           (funcall said-no "changed"))
          ((and inside
-               (not (y-or-n-p (format "%s holds the watched folder%s %s.  Watch %s instead? "
+               (not (y-or-n-p (format "%s holds the watched directory%s %s.  Watch %s instead? "
                                       dir (if (cdr inside) "s" "") (string-join inside ", ") dir))))
           (funcall said-no (if switch "changed" "added")))
          ((and (not (and switch flat))  ; fewer notes than now
-               (>= (nvemacs--count-files td nvemacs--large-folder flat) nvemacs--large-folder)
-               (not (y-or-n-p (format "%s is a large folder (%s files or more), and indexing it may take a while.  Watch it anyway? "
-                                      dir (nvemacs--group-digits nvemacs--large-folder)))))
+               (>= (nvemacs--count-files td nvemacs--large-directory flat) nvemacs--large-directory)
+               (not (y-or-n-p (format "%s is a large directory (%s files or more), and indexing it may take a while.  Watch it anyway? "
+                                      dir (nvemacs--group-digits nvemacs--large-directory)))))
           (funcall said-no (if switch "changed" "added")))
          (t (let ((name (or same dir)))
-              (nvemacs--folders-set (if same kept (append kept (list name)))
+              (nvemacs--directories-set (if same kept (append kept (list name)))
                                     (if flat
-                                        (cons name nvemacs--flat-folders)
-                                      (remove name nvemacs--flat-folders))))
+                                        (cons name nvemacs--flat-directories)
+                                      (remove name nvemacs--flat-directories))))
             t))))))
 
-(defun nvemacs--folders-ask-p ()
-  "Non-nil when a start should ask for the watched folders.
+(defun nvemacs--directories-ask-p ()
+  "Non-nil when a start should ask for the watched directories.
 Only with none set, in an interactive session, and with settings.eld
-writable: read-only, the answer could not be kept, and the folders are
+writable: read-only, the answer could not be kept, and the directories are
 in the file that could not be read."
   (and (null nvemacs-watched-directories)
        (not noninteractive)
        (not nvemacs--settings-read-only)))
 
-(defun nvemacs--folders-ask ()
-  "Ask for the watched folders, as at a first start with none.
-The folders entered hold the user's notes, existing and new; the first
-is where new notes go.  nvEmacs's own docs folder is watched after them,
+(defun nvemacs--directories-ask ()
+  "Ask for the watched directories, as at a first start with none.
+The directories entered hold the user's notes, existing and new; the first
+is where new notes go.  nvEmacs's own docs directory is watched after them,
 read-only, so the manual can be searched; it stays until removed.
 \\[keyboard-quit] stops asking; nvEmacs then starts with only the docs,
-and its home page says how to add a notes folder."
-  (condition-case nil
-      (let ((more t))
-        (while more
-          (condition-case err
-              (nvemacs--folder-add-1 (read-directory-name "Folder of your notes: " nil nil nil) 'nvemacs)
-            (user-error (message "%s" (error-message-string err)) (sit-for 2)))
-          (setq more (y-or-n-p "Add another folder? "))))
-    (quit nil))
-  (let ((docs (nvemacs--docs-folder)))
+and its home page says how to add a notes directory.  Any other error
+stops asking in the same way, and its message is shown.
+The questions are asked in the minibuffer, with dialogs turned off: a
+graphical Emacs started from an init file that runs `nvemacs' would
+otherwise open the system's file dialog, since no key has come yet."
+  (let ((use-file-dialog nil) (use-dialog-box nil))
+    (condition-case err
+        (let ((more t))
+          (while more
+            (condition-case err
+                (nvemacs--directory-add-1 (read-directory-name "Directory of your notes: " nil nil nil) 'nvemacs)
+              (user-error (message "%s" (error-message-string err)) (sit-for 2)))
+            (setq more (y-or-n-p "Add another directory? "))))
+      (quit nil)
+      (error (message "nvEmacs: %s" (error-message-string err)))))
+  (let ((docs (nvemacs--docs-directory)))
     (when (and docs (not (member docs nvemacs-watched-directories)))
-      (nvemacs--folders-set (append nvemacs-watched-directories (list docs))))))
+      (nvemacs--directories-set (append nvemacs-watched-directories (list docs))))))
 
-(defun nvemacs--folder-add (dir command flat)
-  "Watch folder DIR for COMMAND, without its subfolders if FLAT."
-  (nvemacs--folders-load)
-  (nvemacs--folders-check-own command)
-  (when (nvemacs--folder-add-1 dir command flat)
-    (nvemacs--folders-applied)
+(defun nvemacs--directory-add (dir command flat)
+  "Watch directory DIR for COMMAND, without its subdirectories if FLAT."
+  (nvemacs--directories-load)
+  (nvemacs--directories-check-own command)
+  (when (nvemacs--directory-add-1 dir command flat)
+    (nvemacs--directories-applied)
     (message "nvEmacs: now watching %s%s"
              (file-name-as-directory (abbreviate-file-name (expand-file-name dir)))
-             (if flat ", without its subfolders" ""))))
+             (if flat ", without its subdirectories" ""))))
 
-(defun nvemacs-index-folder-add (dir)
-  "Watch folder DIR and its subfolders, and index its notes.
-The list is kept in settings.eld.  A folder that does not exist can be
+(defun nvemacs-index-directory-add (dir)
+  "Watch directory DIR and its subdirectories, and index its notes.
+The list is kept in settings.eld.  A directory that does not exist can be
 created; one holding 20,000 files or more asks first.  If DIR is watched
-without its subfolders, this asks, then watches them too.  See also
-`nvemacs-index-folder-non-recursive-add'."
+without its subdirectories, this asks, then watches them too.  See also
+`nvemacs-index-directory-non-recursive-add'."
   (interactive
-   (progn (nvemacs--folders-load)
-          (nvemacs--folders-check-own 'nvemacs-index-folder-add)
-          (list (read-directory-name "Watch folder: "))))
-  (nvemacs--folder-add dir 'nvemacs-index-folder-add nil))
+   (progn (nvemacs--directories-load)
+          (nvemacs--directories-check-own 'nvemacs-index-directory-add)
+          (list (read-directory-name "Watch directory: "))))
+  (nvemacs--directory-add dir 'nvemacs-index-directory-add nil))
 
-(defun nvemacs-index-folder-non-recursive-add (dir)
-  "Watch folder DIR without its subfolders, and index the notes right in it.
-Folders inside DIR can still be watched: add each one with this command
-or `nvemacs-index-folder-add'.  If DIR is watched with its subfolders,
+(defun nvemacs-index-directory-non-recursive-add (dir)
+  "Watch directory DIR without its subdirectories, and index the notes right in it.
+Directories inside DIR can still be watched: add each one with this command
+or `nvemacs-index-directory-add'.  If DIR is watched with its subdirectories,
 this asks, then stops watching them: their notes leave the index, and
-their files stay.  Otherwise it works as `nvemacs-index-folder-add' does."
+their files stay.  Otherwise it works as `nvemacs-index-directory-add' does."
   (interactive
-   (progn (nvemacs--folders-load)
-          (nvemacs--folders-check-own 'nvemacs-index-folder-non-recursive-add)
-          (list (read-directory-name "Watch folder, without its subfolders: "))))
-  (nvemacs--folder-add dir 'nvemacs-index-folder-non-recursive-add t))
+   (progn (nvemacs--directories-load)
+          (nvemacs--directories-check-own 'nvemacs-index-directory-non-recursive-add)
+          (list (read-directory-name "Watch directory, without its subdirectories: "))))
+  (nvemacs--directory-add dir 'nvemacs-index-directory-non-recursive-add t))
 
-(defun nvemacs-index-folder-remove (dir)
-  "Stop watching folder DIR.  Its notes leave the index; its files stay.
-Their Added dates are kept, so watching the folder again restores them."
+(defun nvemacs-index-directory-remove (dir)
+  "Stop watching directory DIR.  Its notes leave the index; its files stay.
+Their Added dates are kept, so watching the directory again restores them."
   (interactive
-   (progn (nvemacs--folders-load)
-          (nvemacs--folders-check-own 'nvemacs-index-folder-remove)
-          (list (completing-read "Stop watching folder: " nvemacs-watched-directories nil t))))
-  (nvemacs--folders-load)
-  (nvemacs--folders-check-own 'nvemacs-index-folder-remove)
+   (progn (nvemacs--directories-load)
+          (nvemacs--directories-check-own 'nvemacs-index-directory-remove)
+          (list (completing-read "Stop watching directory: " nvemacs-watched-directories nil t))))
+  (nvemacs--directories-load)
+  (nvemacs--directories-check-own 'nvemacs-index-directory-remove)
   (unless (member dir nvemacs-watched-directories)
-    (nvemacs--command-error 'nvemacs-index-folder-remove
-                            (format "requires a watched folder, and %s is not one" dir)
+    (nvemacs--command-error 'nvemacs-index-directory-remove
+                            (format "requires a watched directory, and %s is not one" dir)
                             "Re-run the command and choose from the list"))
-  (let ((was (nvemacs--setting 'new-note-folder)))
-    (nvemacs--folders-set (remove dir nvemacs-watched-directories))
-    (nvemacs--folders-applied)
+  (let ((was (nvemacs--setting 'new-note-directory)))
+    (nvemacs--directories-set (remove dir nvemacs-watched-directories))
+    (nvemacs--directories-applied)
     (message "nvEmacs: no longer watching %s; its files are untouched%s" dir
-             (let ((now (nvemacs--setting 'new-note-folder)))
+             (let ((now (nvemacs--setting 'new-note-directory)))
                (cond ((or (equal now was) nvemacs-new-note-directory) "")
                      (now (format ".  New notes now go in %s" now))
-                     (t ".  Add a folder for new notes with M-x nvemacs-index-folder-add"))))))
+                     (t ".  Add a directory for new notes with M-x nvemacs-index-directory-add"))))))
 
-(defun nvemacs-index-folder-new-notes (dir)
-  "Make DIR, a watched folder, the one new notes go in.
+(defun nvemacs-index-directory-new-notes (dir)
+  "Make DIR, a watched directory, the one new notes go in.
 The choice is kept in settings.eld; until it is made, new notes go in
-the first folder entered at the first start.  nvEmacs's docs folder
+the first directory entered at the first start.  nvEmacs's docs directory
 cannot be chosen: an upgrade replaces it.  A `nvemacs-new-note-directory'
 set in the init file wins, and this command says to change it there."
   (interactive
-   (progn (nvemacs--folders-load)
+   (progn (nvemacs--directories-load)
           (let ((now (nvemacs--new-notes-where)))
-            (list (completing-read (format-prompt "Folder for new notes" now)
-                                   (nvemacs--writable-folders) nil t nil nil now)))))
-  (nvemacs--folders-load)
+            (list (completing-read (format-prompt "Directory for new notes" now)
+                                   (nvemacs--writable-directories) nil t nil nil now)))))
+  (nvemacs--directories-load)
   (when nvemacs-new-note-directory
     (nvemacs--command-error
-     'nvemacs-index-folder-new-notes
-     "requires the folder for new notes to be nvEmacs's, and nvemacs-new-note-directory is set in your init file"
+     'nvemacs-index-directory-new-notes
+     "requires the directory for new notes to be nvEmacs's, and nvemacs-new-note-directory is set in your init file"
      "Change it there, or delete that setting and restart Emacs"))
   (let ((dir (file-name-as-directory (abbreviate-file-name (expand-file-name dir)))))
-    (unless (member dir (nvemacs--writable-folders))
+    (unless (member dir (nvemacs--writable-directories))
       (nvemacs--command-error
-       'nvemacs-index-folder-new-notes
+       'nvemacs-index-directory-new-notes
        (if (nvemacs--docs-path-p dir)
-           (format "requires a watched folder outside nvEmacs's docs folder, and %s is the docs" dir)
-         (format "requires a watched folder, and %s is not one" dir))
+           (format "requires a watched directory outside nvEmacs's docs directory, and %s is the docs" dir)
+         (format "requires a watched directory, and %s is not one" dir))
        "Re-run the command and choose from the list"))
-    (nvemacs--setting-put 'new-note-folder dir)
+    (nvemacs--setting-put 'new-note-directory dir)
     (message "nvEmacs: new notes go in %s" dir)))
 
 ;;;; Keys
@@ -8289,7 +8295,7 @@ Each row is (LABEL . VALUE), as `nvemacs--report-render' shows them."
                       "Index pages also sit in the macOS file cache, which belongs to the system.")))))
 
 (defun nvemacs--orphan-tag-files ()
-  "Return the `.tags' sister files, in the listed folders, with no note."
+  "Return the `.tags' sister files, in the listed directories, with no note."
   (cl-loop for d in nvemacs--listed-dirs
            when (file-directory-p d)    ; it may be gone since the last walk
            nconc (cl-remove-if (lambda (f) (file-exists-p (substring f 0 -5)))
@@ -8312,12 +8318,12 @@ Each row is (LABEL . VALUE), as `nvemacs--report-render' shows them."
       ("  with Hangul/Hanja (other tables)" . ,(or (nvemacs--report-query "SELECT count(*) FROM meta WHERE other") "?"))
       ("Watched directories"
        . ,(or (mapcar (lambda (d)
-                        (if (nvemacs--flat-root-p (nvemacs--folder-path d))
-                            (concat d " (without its subfolders)")
+                        (if (nvemacs--flat-root-p (nvemacs--directory-path d))
+                            (concat d " (without its subdirectories)")
                           d))
-                      (nvemacs--folders-sorted nvemacs-watched-directories))
+                      (nvemacs--directories-sorted nvemacs-watched-directories))
               '("none")))
-      ("New notes folder" . ,(or (nvemacs--new-notes-where) "none"))
+      ("New notes directory" . ,(or (nvemacs--new-notes-where) "none"))
       ("New note style" . ,(nvemacs--style-default-name))
       ("Note extensions" . ,(mapconcat #'identity nvemacs-import-extensions " "))
       ("Not indexed (M-x nvemacs-index-skipped)" . ,(length nvemacs--skipped))
@@ -8466,7 +8472,7 @@ the rows listed and the note buffers opened."
 
 (defun nvemacs--note-target (command)
   "Return the path of the note COMMAND acts on, which must be on disk.
-A note in the docs folder is refused: COMMAND would change it."
+A note in the docs directory is refused: COMMAND would change it."
   (let ((path (nvemacs--selected-note command)))
     (nvemacs--check-writable command path)
     (unless (file-exists-p path)
@@ -8530,12 +8536,12 @@ A buffer the user had open before nvEmacs is theirs to save."
                (signal (car err) (cdr err)))))))
 
 (defun nvemacs--note-relocate (command old new)
-  "For COMMAND, move note OLD to NEW inside the watched folders.
+  "For COMMAND, move note OLD to NEW inside the watched directories.
 Its edits are written first.  Its sister file, buffer, created date and
 index entry follow.  The date is kept, so its row keeps its place.
-With the watched folders unknown this is refused: the created date
+With the watched directories unknown this is refused: the created date
 could not be found, and would be lost."
-  (nvemacs--folders-require command)
+  (nvemacs--directories-require command)
   (nvemacs--note-settle-edits command old)
   (let ((buf (find-buffer-visiting old))
         (created (gethash (nvemacs--dates-key old) (nvemacs--dates-table))))
@@ -8609,7 +8615,7 @@ Org, Markdown and plain text keep tags in different places."
                               "")))))))
 
 (defun nvemacs-note-rename (name)
-  "Rename the selected note's file to NAME, in the same folder.
+  "Rename the selected note's file to NAME, in the same directory.
 Only the filename changes: the text, including any title in it, and the
 date stay.  A NAME with no extension keeps the note's.  A new extension
 must be a supported one, and is confirmed first.  The note's tags file
@@ -8627,66 +8633,66 @@ and open buffer follow it, and edits waiting for it are written first."
                  (message "nvEmacs: renamed to %s" (file-name-nondirectory new)))
         (message "nvEmacs: not renamed")))))
 
-(defun nvemacs--move-folders (path)
-  "Return the watched folders note PATH could move to, for reading."
+(defun nvemacs--move-directories (path)
+  "Return the watched directories note PATH could move to, for reading."
   (sort (cl-loop for d in nvemacs--listed-dirs
                  unless (or (equal d (file-name-directory path)) (not (file-directory-p d))
                             (nvemacs--docs-path-p d))
                  collect (abbreviate-file-name d))
         #'string<))
 
-(defun nvemacs--folder-path (dir)
+(defun nvemacs--directory-path (dir)
   "Return DIR resolved through symlinks, as a directory name."
   (file-name-as-directory (file-truename (expand-file-name dir))))
 
 (defun nvemacs-note-move (dir)
-  "Move the selected note to DIR, another watched folder.
+  "Move the selected note to DIR, another watched directory.
 Its text and date stay, and its tags file and open buffer follow it."
   (interactive
    (let* ((path (nvemacs--note-target 'nvemacs-note-move))
-          (folders (or (nvemacs--move-folders path)
+          (directories (or (nvemacs--move-directories path)
                        (nvemacs--command-error
-                        'nvemacs-note-move "requires another watched folder, and there is none"
+                        'nvemacs-note-move "requires another watched directory, and there is none"
                         "Add one to nvemacs-watched-directories and then re-run the command"))))
-     (list (completing-read (format "Move %s to folder: " (file-name-nondirectory path))
-                            folders nil t))))
+     (list (completing-read (format "Move %s to directory: " (file-name-nondirectory path))
+                            directories nil t))))
   (let* ((old (nvemacs--note-target 'nvemacs-note-move))
-         (dest (nvemacs--folder-path dir))
+         (dest (nvemacs--directory-path dir))
          (new (expand-file-name (file-name-nondirectory old) dest)))
     (unless (member dest nvemacs--listed-dirs)
       (nvemacs--command-error
-       'nvemacs-note-move (format "requires a watched folder, and %s is not one" dir)
+       'nvemacs-note-move (format "requires a watched directory, and %s is not one" dir)
        "Use M-x nvemacs-note-move-outside to move the note there"))
     (when (equal dest (file-name-directory old))
       (nvemacs--command-error
-       'nvemacs-note-move (format "requires a different folder, and the note is already in %s" dir)
-       "Re-run the command and choose another folder"))
+       'nvemacs-note-move (format "requires a different directory, and the note is already in %s" dir)
+       "Re-run the command and choose another directory"))
     (nvemacs--check-destination 'nvemacs-note-move old new)
     (nvemacs--note-relocate 'nvemacs-note-move old new)
     (message "nvEmacs: moved %s to %s" (file-name-nondirectory new) (abbreviate-file-name dest))))
 
 (defun nvemacs-note-move-outside (dir)
-  "Move the selected note to DIR, a folder nvEmacs does not watch.
+  "Move the selected note to DIR, a directory nvEmacs does not watch.
 The note leaves the index, so this asks first.  Edits waiting for it
 are written, its tags file goes with it, and a buffer nvEmacs opened
 for it is closed."
   (interactive
    (list (read-directory-name
-          (format "Move %s out of nvEmacs, to folder: "
+          (format "Move %s out of nvEmacs, to directory: "
                   (file-name-nondirectory (nvemacs--note-target 'nvemacs-note-move-outside)))
           nil nil t)))
   (let* ((old (nvemacs--note-target 'nvemacs-note-move-outside))
          (name (file-name-nondirectory old))
-         (dest (nvemacs--folder-path dir))
+         (dest (nvemacs--directory-path dir))
          (new (expand-file-name name dest)))
     (when (member dest nvemacs--listed-dirs)
       (nvemacs--command-error
        'nvemacs-note-move-outside
-       (format "requires a folder nvEmacs does not watch, and %s is watched" dir)
+       (format "requires a directory nvEmacs does not watch, and %s is watched" dir)
        "Use M-x nvemacs-note-move to move the note there"))
     (unless (file-directory-p dest)
       (nvemacs--command-error
-       'nvemacs-note-move-outside (format "requires an existing folder, and %s does not exist" dir)
+       'nvemacs-note-move-outside (format "requires an existing directory, and %s does not exist" dir)
        "Create it and then re-run the command"))
     (nvemacs--check-destination 'nvemacs-note-move-outside old new)
     (if (not (y-or-n-p (format "Stop finding %s in nvEmacs and move it to %s? "
@@ -8986,17 +8992,17 @@ hides them.  Org has no escape for a slash."
         ((string-search "=" text) (concat "~" text "~"))
         (t (concat "=" text "="))))
 
-(defun nvemacs--homepage-folders (md)
-  "The home page's list of watched folders, in Markdown if MD.
+(defun nvemacs--homepage-directories (md)
+  "The home page's list of watched directories, in Markdown if MD.
 Sorted as nvEmacs keeps them, also when the init file set them, with
-these marked: folders watched without their subfolders, the folder for
-new notes and the read-only docs folder."
+these marked: directories watched without their subdirectories, the
+directory for new notes and the read-only docs directory."
   (let ((new (nvemacs--new-notes-where)))
     (concat
      (mapconcat (lambda (d)
                   (let ((marks (delq nil
-                                     (list (and (nvemacs--flat-root-p (nvemacs--folder-path d))
-                                                "without its subfolders")
+                                     (list (and (nvemacs--flat-root-p (nvemacs--directory-path d))
+                                                "without its subdirectories")
                                            (cond ((nvemacs--docs-path-p d)
                                                   "nvEmacs's docs, read-only")
                                                  ((equal d new)
@@ -9004,7 +9010,7 @@ new notes and the read-only docs folder."
                                                           (nvemacs--style-default-name))))))))
                     (concat "- " (nvemacs--homepage-code d md)
                             (if marks (format " (%s)" (string-join marks "; ")) ""))))
-                (nvemacs--folders-sorted nvemacs-watched-directories) "\n")
+                (nvemacs--directories-sorted nvemacs-watched-directories) "\n")
      (when (and new (not (member new nvemacs-watched-directories)))
        (format "\n- New notes go in %s (nvemacs-new-note-directory, in your init file)"
                (nvemacs--homepage-code new md))))))
@@ -9036,7 +9042,7 @@ new notes and the read-only docs folder."
                (format "- %s: %s (%s)" ext (nvemacs--group-digits (car r))
                        (funcall size (cadr r)))))
            nvemacs-import-extensions "\n"))
-      ("folders" . ,(nvemacs--homepage-folders md))
+      ("directories" . ,(nvemacs--homepage-directories md))
       ("index-file" . ,(nvemacs--homepage-code index md))
       ("index-size" . ,(funcall size (file-attribute-size (file-attributes index))))
       ("last-rebuild"
@@ -9120,11 +9126,11 @@ A crash skips the exit write, so none of this can be stored in it."
          (pending (length (nvemacs--pending-records)))
          (orphans (if (plist-get run :checked) (length (nvemacs--orphan-tag-files)) 0))
          (malformed (car (nvemacs--malformed-counts)))
-         (unknown (nvemacs--folders-unknown-p))
+         (unknown (nvemacs--directories-unknown-p))
          (attention
           (append
            (when unknown
-             (list (concat "settings.eld, which holds your watched folders, could not be read,"
+             (list (concat "settings.eld, which holds your watched directories, could not be read,"
                            " so the notes listed may be out of date: fix or move "
                            (nvemacs--homepage-code
                             (abbreviate-file-name (nvemacs--settings-file)) md)
@@ -9139,18 +9145,18 @@ A crash skips the exit write, so none of this can be stored in it."
            (when (> malformed 0)
              (list (concat (funcall plural malformed "note is malformed" "notes are malformed")
                            ": M-x nvemacs-index-malformed")))
-           (mapcar (lambda (d) (concat "Watched folder not found: " (nvemacs--homepage-code d md)
-                                       " (create it, remove it with M-x nvemacs-index-folder-remove,"
-                                       " or add another with M-x nvemacs-index-folder-add)"))
+           (mapcar (lambda (d) (concat "Watched directory not found: " (nvemacs--homepage-code d md)
+                                       " (create it, remove it with M-x nvemacs-index-directory-remove,"
+                                       " or add another with M-x nvemacs-index-directory-add)"))
                    (cl-remove-if #'file-directory-p nvemacs-watched-directories))
            (when (> orphans 0)
              (list (concat (funcall plural orphans "tag file has no note" "tag files have no note")
                            ": M-x nvemacs-report-index"))))))
     (concat
-     (when (and (not unknown)            ; adding a folder would be refused
-                (or (null (nvemacs--writable-folders)) (zerop (nvemacs--note-count))))
+     (when (and (not unknown)            ; adding a directory would be refused
+                (or (null (nvemacs--writable-directories)) (zerop (nvemacs--note-count))))
        (concat h "Getting started\n\n"
-               "- Choose your notes folders: M-x nvemacs-index-folder-add\n\n"))
+               "- Choose your notes directories: M-x nvemacs-index-directory-add\n\n"))
      (when attention
        (concat h "Needs attention\n\n"
                (mapconcat (lambda (a) (concat "- " a)) attention "\n") "\n\n"))
@@ -9172,7 +9178,7 @@ The page is a plain file, so a path outside the notes is refused."
    (t
     (nvemacs--command-message
      'nvemacs-homepage-open-link
-     (format "requires a note in a watched folder, and %s is not" (nvemacs--short-path path))
+     (format "requires a note in a watched directory, and %s is not" (nvemacs--short-path path))
      "Press g to refresh the page and then try another link"))))
 
 (defun nvemacs--homepage-link-path ()
@@ -9388,7 +9394,7 @@ the page."
 
 (defun nvemacs--usage-org-view (dir)
   "Show this buffer's Org text rendered by Org, with the markup hidden.
-DIR is the folder of the file, for its links to the other documents.
+DIR is the directory of the file, for its links to the other documents.
 The whole page shows however the user's Org starts, and nothing in it
 can set local variables."
   (require 'org)
@@ -9447,9 +9453,9 @@ the notelist is measured and logged (startup.jsonl)."
   (nvemacs--require-sqlite)              ; before anything is created
   (nvemacs--comments-restore)            ; before an index may be built
   (nvemacs--history-start-session)
-  (nvemacs--folders-load)
-  (when (nvemacs--folders-ask-p)
-    (nvemacs--folders-ask))
+  (nvemacs--directories-load)
+  (when (nvemacs--directories-ask-p)
+    (nvemacs--directories-ask))
   (let* ((t0 (float-time))
          (call-time (current-time))
          (rebuilt (unless (and (file-exists-p (nvemacs--index-path)) (nvemacs--index-current-p))
