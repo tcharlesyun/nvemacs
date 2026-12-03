@@ -2,3 +2,30 @@
 *.eln
 test_data/
 **/.DS_Store
+
+# Secrets: never commit these.  The usual list: environment files,
+# private keys and certificates, credential files, password databases.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa*
+id_dsa*
+id_ecdsa*
+id_ed25519*
+credentials*.json
+client_secret*.json
+*service-account*.json
+.netrc
+.npmrc
+.pypirc
+.git-credentials
+.htpasswd
+*.kdbx
+*.tfstate
+*.tfstate.*

@@ -1,0 +1,107 @@
+#+emacs:    <!-- ; -*-Org-*- -->
+#+Title:    nvEmacs Encryption
+#+Author:   T. Charles Yun
+#+Created:  2026-12-02-23:20:00
+#+Date:     [2026-12-02 Wed 23:20]
+#+STARTUP:  hidestars
+#+STARTUP:  showall
+#+STARTUP:  hidedrawers
+#+STARTUP:  oddeven
+#+OPTIONS:  padline:no
+
+
+* nvEmacs — Encryption
+
+nvEmacs does not read encrypted files.  To search your notes quickly, it
+keeps the text of every note in its index, and the index is not
+encrypted.  Only you can read it, but it sits on your disk, in your
+backups and in anything that copies your Emacs directory.  If nvEmacs
+decrypted a note to index it, a readable copy of that note would end up
+in all of those places, and the encryption would protect nothing.  Until
+nvEmacs has a way to keep the decrypted text as safe as the file it came
+from, it leaves encrypted files alone.
+
+- [[#what-nvemacs-leaves-alone][What nvEmacs leaves alone]]
+- [[#how-emacs-decides-to-decrypt-a-file][How Emacs decides to decrypt a file]]
+- [[#notes-with-encrypted-entries][Notes with encrypted entries]]
+- [[#encrypted-disks][Encrypted disks]]
+- [[#support-for-encrypted-notes][Support for encrypted notes]]
+
+
+** What nvEmacs leaves alone
+:PROPERTIES:
+:CUSTOM_ID: what-nvemacs-leaves-alone
+:END:
+
+Files that end in =.gpg=, =.pgp= or =.asc= are never notes, even if you
+add one of these extensions to =nvemacs-import-extensions=.  nvEmacs then
+says, when it starts, that it ignores the extension, and it doesn't list,
+read or index those files.  It also never reads a file whose name Emacs
+itself would decrypt, which is any name that matches
+=epa-file-name-regexp=.
+
+A file that consists of a single encrypted message, beginning with
+=-----BEGIN PGP MESSAGE-----=, is skipped whatever its name, and
+=M-x nvemacs-index-skipped= lists it as encrypted.  An encrypted file
+that has been renamed to look like a note, such as =secret.org=, is
+skipped too, because its contents are not text.
+
+
+** How Emacs decides to decrypt a file
+:PROPERTIES:
+:CUSTOM_ID: how-emacs-decides-to-decrypt-a-file
+:END:
+
+Emacs decides by the file's name alone.  EasyPG, the encryption support
+built into Emacs, is on by default, and it decrypts any file whose name
+matches =epa-file-name-regexp=, which is normally a name ending in
+=.gpg=.  GnuPG can recognize encrypted data from its contents, but Emacs
+only asks GnuPG to decrypt a file when the name matches, so a file named
+=notes.org= is read as it is, even if it holds encrypted data.  This is
+why nvEmacs checks names before it reads a file.  As a second
+safeguard, it reads notes with EasyPG turned off, so a setting that
+makes Emacs decrypt some other name still can't decrypt a note while it
+is being indexed.
+
+
+** Notes with encrypted entries
+:PROPERTIES:
+:CUSTOM_ID: notes-with-encrypted-entries
+:END:
+
+Org can encrypt single entries inside a note with =org-crypt=, and the
+note keeps those entries as encrypted text.  nvEmacs reads such a note
+like any other: it indexes the open text and the encrypted text as it is
+stored, and never the decrypted entries.  If you decrypt an entry and
+then save the note without encrypting it again, the readable text is in
+the file, and nvEmacs indexes it.  To prevent this, add
+=(org-crypt-use-before-save-magic)= to your init file, and Org will
+encrypt the entries again each time you save.
+
+
+** Encrypted disks
+:PROPERTIES:
+:CUSTOM_ID: encrypted-disks
+:END:
+
+An encrypted disk is different from an encrypted file.  With full-disk
+encryption, such as FileVault on macOS, every file on the disk is
+encrypted when the computer is off or locked, including your notes and
+nvEmacs's index, and nvEmacs works as usual.  It is the simplest way to
+protect the copies of your notes that nvEmacs keeps.  See section "Your
+own files, git and backups" in [[file:GUIDE.org][GUIDE.org]] for where those copies are.
+
+
+** Support for encrypted notes
+:PROPERTIES:
+:CUSTOM_ID: support-for-encrypted-notes
+:END:
+
+We are considering how nvEmacs could support encrypted notes by building
+on existing tools such as GnuPG, rather than inventing its own
+encryption.  Searching text that is meant to stay secret is a sensitive
+problem, and a mistake would expose exactly the notes you chose to
+protect.  We would rather not offer encrypted notes at all than offer a
+poorly implemented version, so nvEmacs will read encrypted files only
+once there is a design that keeps their text as safe as the files
+themselves.

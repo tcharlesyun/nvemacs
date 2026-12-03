@@ -4,7 +4,7 @@
 
 ;; Author: T. Charles Yun
 ;; Assisted-by: LLM/Claude Code (2026)
-;; Version: 0.1.2
+;; Version: 0.1.3
 ;; Package-Requires: ((emacs "29.1"))
 ;; Keywords: convenience, text, notes, Notational Velocity
 ;; URL: https://github.com/tcharlesyun/nvemacs
@@ -158,9 +158,111 @@ some of them, use `nvemacs-index-directory-non-recursive-add'."
   :package-version '(nvemacs . "0.0.2"))
 
 (defcustom nvemacs-import-extensions '("org" "md" "txt")
-  "Which files are notes: only these extensions are read and indexed."
+  "Which files are notes: only these extensions are read and indexed.
+Extensions of encrypted files, such as gpg, are ignored: nvEmacs never
+reads an encrypted file (see ENCRYPTION.org)."
   :type '(repeat string)
   :package-version '(nvemacs . "0.0.2"))
+
+;; Encrypted files are never notes.  The index stores the text of every
+;; note, so decrypting one while indexing would leave its plaintext in a
+;; file that is not encrypted.  Emacs decrypts by NAME alone (EasyPG's
+;; `epa-file-name-regexp', on by default), so a name check is what keeps
+;; it from happening, and notes are read with EasyPG's handler removed in
+;; case some other name would trigger it.
+
+(defconst nvemacs--encrypted-extensions '("gpg" "pgp" "asc")
+  "Extensions of encrypted files, never read as notes.")
+
+(defun nvemacs--encrypted-name-p (path)
+  "Non-nil if PATH names an encrypted file, which nvEmacs never reads.
+That is an extension in `nvemacs--encrypted-extensions', or a name that
+Emacs would decrypt on reading (`epa-file-name-regexp')."
+  (or (member (downcase (or (file-name-extension path) "")) nvemacs--encrypted-extensions)
+      (and (boundp 'epa-file-name-regexp)
+           (let ((case-fold-search nil)) (string-match-p epa-file-name-regexp path)))))
+
+(defun nvemacs--note-extensions ()
+  "The extensions of notes: `nvemacs-import-extensions' less encrypted ones."
+  (cl-remove-if (lambda (e) (member (downcase e) nvemacs--encrypted-extensions))
+                nvemacs-import-extensions))
+
+;; A filename may hold any character but / on macOS and Linux, line breaks
+;; included.  None of the control characters belongs in a note's name: a
+;; line break could make `stat' report a date for another note (see
+;; `nvemacs--birth-times'), and one shown in a title can mislead.  So a
+;; note named with one is not indexed, the user is told to rename it, and
+;; nvEmacs never makes such a name itself.  Windows refuses them all, and
+;; POSIX.1-2024 asks systems to refuse a line break.
+
+(defconst nvemacs--control-char-regexp
+  (rx (any (#x00 . #x1f) #x7f (#x80 . #x9f) #x2028 #x2029))
+  "A control character: C0, DEL, C1, or a Unicode line or paragraph separator.")
+
+(defun nvemacs--control-char-name (c)
+  "Describe the control character C for a message."
+  (pcase c
+    (?\n "a line break")
+    (?\r "a carriage return")
+    (?\t "a tab")
+    ((or #x2028 #x2029) "a line or paragraph separator")
+    (_ (format "a control character (U+%04X)" c))))
+
+(defun nvemacs--control-name-reason (path)
+  "Return why PATH cannot name a note, or nil if it can.
+It cannot when its name, or a directory above it, holds a control
+character (`nvemacs--control-char-regexp')."
+  (let ((name (file-name-nondirectory path)))
+    (cond ((string-match nvemacs--control-char-regexp name)
+           (format "the file name contains %s: rename the file"
+                   (nvemacs--control-char-name (aref name (match-beginning 0)))))
+          ((string-match nvemacs--control-char-regexp path)
+           (format "a directory name in its path contains %s: rename the directory"
+                   (nvemacs--control-char-name (aref path (match-beginning 0))))))))
+
+(defun nvemacs--name-shown (path)
+  "Return PATH with its control characters written as escapes, to show it."
+  (replace-regexp-in-string
+   nvemacs--control-char-regexp
+   (lambda (m)
+     (pcase (aref m 0)
+       (?\n "\\n") (?\r "\\r") (?\t "\\t")
+       (c (format "\\u%04X" c))))
+   path t t))
+
+;; Titles, previews and tags come from a note's text, and are drawn as
+;; nvEmacs's own rows, links and reports.  Bidi override and isolate marks
+;; (U+202A-U+202E, U+2066-U+2069) can reorder how a row reads, so that one
+;; note looks like another (the "Trojan Source" problem), and other control
+;; characters can move or hide text.  So they are removed or marked where
+;; such text is drawn, never in the notes.  Arabic and Hebrew letters keep
+;; their own direction, and the left-to-right and right-to-left marks,
+;; which only nudge neutral characters, are kept.
+
+(defconst nvemacs--drawable-regexp
+  (rx (any (#x00 . #x1f) #x7f (#x80 . #x9f) #x2028 #x2029
+           (#x202a . #x202e) (#x2066 . #x2069)))
+  "A character that `nvemacs--drawable' removes or replaces.")
+
+(defun nvemacs--drawable (s)
+  "Return S, text from a note, as it is safe to draw.
+Bidi override and isolate marks are removed; a tab or line break
+becomes a space; any other control character becomes \uFFFD, so that
+something shows there.  S itself is not changed."
+  (if (or (null s) (not (string-match-p nvemacs--drawable-regexp s)))
+      s
+    (replace-regexp-in-string
+     nvemacs--control-char-regexp
+     (lambda (m) (if (memq (aref m 0) '(?\t ?\n ?\r #x2028 #x2029)) " " "\uFFFD"))
+     (bidi-string-strip-control-characters s) t t)))
+
+(defun nvemacs--encrypted-extensions-warn ()
+  "Say so when `nvemacs-import-extensions' names an encrypted file type."
+  (let ((bad (cl-remove-if-not (lambda (e) (member (downcase e) nvemacs--encrypted-extensions))
+                               nvemacs-import-extensions)))
+    (when bad
+      (message "nvEmacs never reads encrypted files, so it ignores %s in nvemacs-import-extensions (see ENCRYPTION.org)"
+               (mapconcat (lambda (e) (concat "." e)) bad ", ")))))
 
 (defcustom nvemacs-import-title-source 'auto
   "Where a note's title comes from.
@@ -193,10 +295,18 @@ tables, from the titles stored in the index (no note is read)."
 
 (defcustom nvemacs-data-directory (locate-user-emacs-file "nvemacs/")
   "Directory where nvEmacs keeps the files it writes.
-These are the index, the instrumentation logs, state.eld (remembered
-values, such as the notelist tags width) and dates.eld (the created
-dates of undated notes).  Your preferences are not here: they live in
-your init file or `custom-file'."
+Keep two of them: settings.eld holds the choices made with nvEmacs
+commands, such as the watched directories, and dates.eld the Added
+dates of notes.  pending/ holds the edits waiting to be saved, and after
+a crash the only copy of them; discarded/ keeps discarded edits for 7
+days.  The rest nvEmacs makes again or can do without: the index
+\(index.sqlite), state.eld (remembered values, such as the sort order
+and the last tags width), the search history (history.jsonl), the home
+page, malformed.org, session-times.eld and the logs in nvemacs-log/.
+The .gitignore that nvEmacs writes here, when there is none, keeps
+everything but settings.eld and dates.eld out of git: the index and the
+edits hold the text of notes.  Options set in your init file or with
+`customize' are kept there, not here."
   :type 'directory
   :package-version '(nvemacs . "0.0.2"))
 
@@ -1489,19 +1599,30 @@ Such a skip is a bug to fix, so it is counted apart from the others.")
   "Read the note at PATH and return its index record.
 The record is as `nvemacs--import-buffer' returns it.  ATTRS, if given,
 are PATH's file attributes, already read.  Signal `nvemacs-skip' with a
-reason when the note must not be indexed: too large, unreadable, binary
-or not UTF-8.  Any other error while reading it is a skip too, so one
-note never stops a rebuild or a check; with `debug-on-error' on, it is
-raised as it is."
+reason when the note must not be indexed: named with a control
+character, too large, unreadable, binary or not UTF-8.  Any other error
+while reading it is a skip too, so one note never stops a rebuild or a
+check; with `debug-on-error' on, it is raised as it is."
+  (let ((bad (nvemacs--control-name-reason path)))
+    (when bad (signal 'nvemacs-skip (list bad))))
   (let ((size (file-attribute-size (or attrs (file-attributes path)))))
     (when (and size (> size nvemacs-import-max-size))
       (signal 'nvemacs-skip (list (format "larger than %.1f MB"
                                           (/ nvemacs-import-max-size 1048576.0))))))
+  (when (nvemacs--encrypted-name-p path)
+    (signal 'nvemacs-skip (list "encrypted: nvEmacs never reads encrypted files")))
   (with-temp-buffer
     (condition-case err
-        (let ((coding-system-for-read 'utf-8)) (insert-file-contents path))
+        (let ((coding-system-for-read 'utf-8)
+              (file-name-handler-alist (rassq-delete-all 'epa-file-handler
+                                                         (copy-sequence file-name-handler-alist))))
+          (insert-file-contents path))
       (file-error (signal 'nvemacs-skip (list (error-message-string err)))))
     (goto-char (point-min))
+    ;; A whole file that is one armored message is encrypted too.  A note
+    ;; with an encrypted entry inside its text (org-crypt) is still a note.
+    (when (looking-at "[ \t\n]*-----BEGIN PGP MESSAGE-----")
+      (signal 'nvemacs-skip (list "encrypted: nvEmacs never reads encrypted files")))
     (when (search-forward (string 0) nil t)
       (signal 'nvemacs-skip (list "binary (contains NUL bytes)")))
     (goto-char (point-min))
@@ -1621,20 +1742,25 @@ nil otherwise: a note seen for the first time is then asked about alone.")
 
 (defun nvemacs--birth-program ()
   "Return (PROGRAM ARGS...) printing \"SECONDS PATH\", or nil if there is none.
-The full path on macOS and BSD: a GNU `stat' earlier in PATH reads `-f'
-as something else."
+PROGRAM is always a full path, never looked up in PATH: a program named
+stat earlier in PATH would run instead, and on macOS and BSD a GNU
+`stat' reads `-f' as something else."
   (pcase system-type
     ((or 'darwin 'berkeley-unix)
      (and (file-executable-p "/usr/bin/stat") '("/usr/bin/stat" "-f" "%B %N")))
     ('gnu/linux
-     (let ((p (executable-find "stat"))) (and p (list p "-c" "%W %n"))))))
+     (let ((p (seq-find #'file-executable-p '("/usr/bin/stat" "/bin/stat"))))
+       (and p (list p "-c" "%W %n"))))))
 
 (defun nvemacs--birth-times (paths)
   "Return a hash table PATH -> creation time in seconds, for PATHS.
 Emacs cannot read this date, so `stat' is run.  A file it reports no
 date for is left out.  Each answer carries its path, because `stat'
-prints nothing for a file that is gone."
-  (let ((h (make-hash-table :test #'equal))
+prints nothing for a file that is gone.  So does a path holding a
+control character: a line break in it, then \"123 /another/note\",
+would read as that other note's date."
+  (let ((paths (cl-remove-if #'nvemacs--control-name-reason paths))
+        (h (make-hash-table :test #'equal))
         (program (nvemacs--birth-program))
         (coding-system-for-read 'utf-8)
         (coding-system-for-write 'utf-8)
@@ -1817,7 +1943,8 @@ Notes skipped because of an error in nvEmacs are counted apart."
     (let ((inhibit-read-only t))
       (erase-buffer)
       (insert (format "%d note(s) not indexed:\n\n" (length nvemacs--skipped)))
-      (dolist (s nvemacs--skipped) (insert (format "%s\n    %s\n" (car s) (cdr s)))))
+      (dolist (s nvemacs--skipped)
+        (insert (format "%s\n    %s\n" (nvemacs--name-shown (car s)) (cdr s)))))
     (special-mode)
     (pop-to-buffer (current-buffer))))
 
@@ -1864,8 +1991,8 @@ resolved.  Emacs already decodes macOS filenames to NFC."
 
 (defun nvemacs--note-ext-regexp ()
   "Return a regexp matching file names with a note extension.
-The extensions are `nvemacs-import-extensions'."
-  (concat "\\.\\(" (regexp-opt nvemacs-import-extensions) "\\)\\'"))
+The extensions are `nvemacs--note-extensions'."
+  (concat "\\.\\(" (regexp-opt (nvemacs--note-extensions)) "\\)\\'"))
 
 (defun nvemacs--walk-roots ()
   "The watched directories that exist, resolved through symlinks."
@@ -2244,6 +2371,21 @@ save it."
 So background work never runs while the user types.")
 
 (defvar nvemacs--watches nil "Alist (DIRECTORY . file-notify descriptor).")
+
+(defconst nvemacs--watch-max 100
+  "Most directories watched for changes at once.
+Each watch holds a file descriptor (kqueue, on macOS), and an Emacs
+started from the Dock may hold 256.  Past about 200 watches Emacs
+refuses any more, for every package, and leaves few descriptors for
+files and processes (measured 2026-12-03, GUI and batch).  Directories
+beyond the cap, the deepest first, are checked when Emacs regains focus
+and by `nvemacs-index-refresh'.")
+
+(defvar nvemacs--unwatched 0
+  "How many listed directories are not watched: those over `nvemacs--watch-max'.")
+
+(defvar nvemacs--unwatched-told nil
+  "Non-nil once this session said that some directories are not watched.")
 (defvar nvemacs--sync-timer nil "Pending coalesced reconcile.")
 (defvar nvemacs--sync-queue nil "Items (PATH . LISTED) waiting to be indexed.")
 (defvar nvemacs--work-timer nil "Pending background indexing slice.")
@@ -2550,7 +2692,7 @@ end, show the notes that changed in the notelist."
 (defun nvemacs--indexed-as-is-p (path)
   "Non-nil if PATH is a note whose index entry matches its size and time."
   (and nvemacs--db
-       (member (downcase (or (file-name-extension path) "")) nvemacs-import-extensions)
+       (member (downcase (or (file-name-extension path) "")) (nvemacs--note-extensions))
        (let ((attrs (file-attributes path))
              (k (car (sqlite-select nvemacs--db "SELECT size, mtime FROM meta WHERE path = ?"
                                     (list (nvemacs--canonical-path path))))))
@@ -2568,16 +2710,39 @@ rescan)."
   (let ((file (nth 2 event)))
     (when (and (or (null (file-name-extension file))
                    (member (downcase (file-name-extension file))
-                           (cons "tags" nvemacs-import-extensions)))
+                           (cons "tags" (nvemacs--note-extensions))))
                (not (nvemacs--indexed-as-is-p file)))
       (nvemacs--sync-soon))))
 
+(defun nvemacs--watch-order (dirs)
+  "Return DIRS shallowest first, keeping the order of those at one depth.
+So the cap leaves the top of each tree watched."
+  (let ((depth (lambda (d) (cl-count ?/ (directory-file-name d)))))
+    (sort (copy-sequence dirs) (lambda (a b) (< (funcall depth a) (funcall depth b))))))
+
+(defun nvemacs--unwatched-text ()
+  "Return the sentence saying some directories are not watched, or nil."
+  (when (> nvemacs--unwatched 0)
+    (format "%d %s not watched for changes (nvEmacs watches %d at most): %s"
+            nvemacs--unwatched
+            (if (= nvemacs--unwatched 1) "directory is" "directories are")
+            nvemacs--watch-max
+            (if nvemacs-sync-on-focus
+                "they are checked when Emacs regains focus, or with M-x nvemacs-index-refresh"
+              "they are checked with M-x nvemacs-index-refresh"))))
+
 (defun nvemacs--update-watches ()
-  "Watch every directory the last listing walked.
-Watches of directories that are gone are dropped.  kqueue watches are
-not recursive, hence one watch per directory."
+  "Watch the directories the last listing walked, `nvemacs--watch-max' at most.
+Watches of directories that are gone, or over the cap, are dropped.
+kqueue watches are not recursive, hence one watch per directory.  The
+first time some are left out, a message says so; the home page and the
+Sync report say so while it lasts."
   (require 'filenotify)
-  (let ((want nvemacs--listed-dirs))
+  (let ((want (seq-take (nvemacs--watch-order nvemacs--listed-dirs) nvemacs--watch-max)))
+    (setq nvemacs--unwatched (- (length nvemacs--listed-dirs) (length want)))
+    (when (and (> nvemacs--unwatched 0) (not nvemacs--unwatched-told))
+      (setq nvemacs--unwatched-told t)
+      (message "nvEmacs: %s" (nvemacs--unwatched-text)))
     (dolist (w nvemacs--watches)
       (unless (and (member (car w) want) (file-notify-valid-p (cdr w)))
         (ignore-errors (file-notify-rm-watch (cdr w)))
@@ -2654,6 +2819,7 @@ effect here."
                 'nomini t)
   (dolist (w nvemacs--watches) (ignore-errors (file-notify-rm-watch (cdr w))))
   (setq nvemacs--watches nil nvemacs--sync-queue nil nvemacs--plan nil nvemacs--sync-changes nil
+        nvemacs--unwatched 0
         nvemacs--sync-run nil)            ; the next start must not join it
   (dolist (tm (list nvemacs--sync-timer nvemacs--work-timer nvemacs--auto-save-timer
                     nvemacs--pending-timer))
@@ -3454,7 +3620,7 @@ inner SELECT renames `id' so that `rowid' is the outer query's row."
 In a flat one, it must be right in it, as for `nvemacs--list-dir'."
   (and path
        (not (nvemacs--malformed-path-p path))
-       (member (downcase (or (file-name-extension path) "")) nvemacs-import-extensions)
+       (member (downcase (or (file-name-extension path) "")) (nvemacs--note-extensions))
        (cl-some (lambda (d)
                   (let ((root (nvemacs--directory-path d)))
                     (and (file-in-directory-p path root)
@@ -3663,6 +3829,9 @@ apart.  That is compared in pixels, since rows with Hangul are taller."
   "Notational Velocity style search over watched notes.
 \\{nvemacs-mode-map}"
   (setq-local truncate-lines t)
+  ;; Every row reads left to right, whatever script its title is in: an
+  ;; Arabic title must not turn its row around, columns and all.
+  (setq-local bidi-paragraph-direction 'left-to-right)
   (setq-local buffer-undo-list t)                 ; no undo of redraws
   ;; The tab line holds the column headings (it never scrolls), so the header
   ;; line under it can pin the searchbar.  It looks like a header line, and
@@ -3953,7 +4122,7 @@ search (Notational Velocity's behaviour)."
 Only the match (bold) part: a paragraph-long title would fill the search
 line."
   (let ((title (caar (sqlite-select (nvemacs--db) "SELECT title FROM meta WHERE id = ?" (list id)))))
-    (nvemacs--replace-query (propertize (car (nvemacs--match-title (or title "")))
+    (nvemacs--replace-query (propertize (car (nvemacs--match-title (or (nvemacs--drawable title) "")))
                                         'face 'nvemacs-selected-title))
     (setq nvemacs--selected-title id)))
 
@@ -4229,7 +4398,7 @@ after a space; then come a grey \" — \" and PREVIEW (Notational Velocity:
 NSString_CustomTruncation.m attributedSingleLinePreviewFromBodyText).
 The text is cut to WIDTH columns with ….  A note without a title shows
 a grey (untitled)."
-  (let* ((parts (nvemacs--match-title (or title "")))
+  (let* ((parts (nvemacs--match-title (or (nvemacs--drawable title) "")))
          (match (car parts))
          (rest (cdr parts))
          (head (if (string-empty-p match)
@@ -4237,10 +4406,13 @@ a grey (untitled)."
                  (concat (propertize match 'face 'nvemacs-notelist-title)
                          (if (string-empty-p rest) ""
                            (propertize (concat " " rest) 'face 'nvemacs-notelist-preview))))))
-    (nvemacs--fit (if (and nvemacs-notelist-preview preview (not (string-empty-p preview)))
-                      (concat head (propertize (concat " — " preview) 'face 'nvemacs-notelist-preview))
-                    head)
-                  width)))
+    (setq preview (nvemacs--drawable preview))
+    ;; A mark after right-to-left text keeps the next column from joining it.
+    (bidi-string-mark-left-to-right
+     (nvemacs--fit (if (and nvemacs-notelist-preview preview (not (string-empty-p preview)))
+                       (concat head (propertize (concat " — " preview) 'face 'nvemacs-notelist-preview))
+                     head)
+                   width))))
 
 (defun nvemacs--date-text (secs)
   "Return SECS, a time in seconds, as YYYY-MM-DD."
@@ -4257,7 +4429,9 @@ Hangul narrower than the 2 columns `string-width' counts)."
     (concat (if (zerop start) "" (propertize " " 'display `(space :align-to ,start)))
             (pcase col
               ('title (nvemacs--title-cell (nth 0 row) (nth 2 row) w))
-              ('tags (propertize (nvemacs--fit (or (nth 5 row) "") w) 'face 'nvemacs-tags))
+              ('tags (propertize (bidi-string-mark-left-to-right
+                                  (nvemacs--fit (or (nvemacs--drawable (nth 5 row)) "") w))
+                                 'face 'nvemacs-tags))
               ('modified (nvemacs--date-text (/ (float (nth 1 row)) nvemacs--rowid-units-per-second)))
               ('created (if (nth 3 row)
                             (concat (if (eql (nth 4 row) 1) "~" " ")
@@ -6679,8 +6853,8 @@ notes open read-only and no note is created, moved or renamed there."
                           (file-truename (expand-file-name path))))))
 
 (defconst nvemacs--manual-pages
-  '("acknowledgements" "commands" "guide" "install" "llm" "performance"
-    "settings" "templates" "usage")
+  '("acknowledgements" "commands" "encryption" "guide" "install" "llm"
+    "performance" "settings" "templates" "usage")
   "The pages of the manual in docs/, named as their placeholders name them.
 Each is the file docs/NAME.org, in capitals.")
 
@@ -6872,9 +7046,9 @@ The plist has :name, :file, :ext, :filename, :key, :directory and :text;
 :key is a string here (see `nvemacs--styles')."
   (let ((ext (file-name-extension file))
         (shown (nvemacs--short-path file)))
-    (if (not (member ext nvemacs-import-extensions))
+    (if (not (member ext (nvemacs--note-extensions)))
         (format "%s would make a .%s file, which is not a note type (%s)"
-                shown (or ext "") (string-join nvemacs-import-extensions ", "))
+                shown (or ext "") (string-join (nvemacs--note-extensions) ", "))
       (condition-case nil
           (with-temp-buffer
             (let ((coding-system-for-read 'utf-8)) (insert-file-contents file))
@@ -8543,11 +8717,12 @@ Type to filter them, RET runs one, d deletes one, and
 (defun nvemacs--org-verbatim (s)
   "Return S as Org =verbatim= text on one line, or nil if S is blank.
 Org reads no link inside verbatim text, not even a plain elisp: one, so
-text from a note cannot become a link on nvEmacs's own pages.  Newlines
-become spaces and each = a fullwidth one, which would otherwise end the
-verbatim early; the ends are trimmed, since verbatim cannot start or
-end with a space."
-  (let ((v (nvemacs--trim (string-replace "=" "\uFF1D" (string-replace "\n" " " s)))))
+text from a note cannot become a link on nvEmacs's own pages.  Control
+and bidi override characters are made safe as by `nvemacs--drawable', and
+each = becomes a fullwidth one, which would otherwise end the verbatim
+early; the ends are trimmed, since verbatim cannot start or end with a
+space."
+  (let ((v (nvemacs--trim (string-replace "=" "\uFF1D" (nvemacs--drawable s)))))
     (unless (string-empty-p v) (concat "=" v "="))))
 
 (defun nvemacs--malformed-entry (path line detail)
@@ -8999,7 +9174,7 @@ Each row is (LABEL . VALUE), as `nvemacs--report-render' shows them."
               '("none")))
       ("New notes directory" . ,(or (nvemacs--new-notes-where) "none"))
       ("New note style" . ,(nvemacs--style-default-name))
-      ("Note extensions" . ,(mapconcat #'identity nvemacs-import-extensions " "))
+      ("Note extensions" . ,(mapconcat #'identity (nvemacs--note-extensions) " "))
       ("Not indexed (M-x nvemacs-index-skipped)" . ,(length nvemacs--skipped))
       ("Tag files without a note"
        . ,(or (nvemacs--orphan-tag-files) '("none")))
@@ -9014,6 +9189,7 @@ Each row is (LABEL . VALUE), as `nvemacs--report-render' shows them."
   (let ((r nvemacs--last-sync))
     `(("Watches (directories)" . ,(length nvemacs--watches))
       ("Directories listed" . ,(length nvemacs--listed-dirs))
+      ("Not watched (over the cap)" . ,nvemacs--unwatched)
       ("Queue (items waiting)" . ,(length nvemacs--sync-queue))
       ("Run in progress" . ,(if nvemacs--sync-run "yes" "no"))
       ("Sync on focus" . ,(if nvemacs-sync-on-focus "yes" "no"))
@@ -9252,21 +9428,26 @@ user had open stays, visiting NEW if there is one."
 (defun nvemacs--rename-path (old name)
   "Return the path note OLD gets when renamed to NAME, or signal.
 A NAME with no extension keeps the note's.  Any other extension must be
-one of `nvemacs-import-extensions', or the note would drop out of search."
+one of `nvemacs--note-extensions', or the note would drop out of search."
   (let ((name (nvemacs--trim name)))
     (when (or (string-empty-p name) (string-prefix-p "." name) (string-search "/" name))
       (nvemacs--command-error
        'nvemacs-note-rename
        "requires a name that is not empty, does not start with a dot and has no /"
        "Re-run the command with another name"))
+    (when (string-match-p nvemacs--control-char-regexp name)
+      (nvemacs--command-error
+       'nvemacs-note-rename
+       "requires a name with no control characters (line breaks, tabs and the like)"
+       "Re-run the command with another name"))
     (unless (file-name-extension name)
       (setq name (concat name "." (file-name-extension old))))
-    (unless (member (downcase (file-name-extension name)) nvemacs-import-extensions)
+    (unless (member (downcase (file-name-extension name)) (nvemacs--note-extensions))
       (nvemacs--command-error
        'nvemacs-note-rename
        (format "requires a supported extension, and .%s is not one" (file-name-extension name))
        (format "Re-run the command with a name ending in %s"
-               (mapconcat (lambda (e) (concat "." e)) nvemacs-import-extensions ", "))))
+               (mapconcat (lambda (e) (concat "." e)) (nvemacs--note-extensions) ", "))))
     (expand-file-name name (file-name-directory old))))
 
 (defun nvemacs--tags-lost (old new)
@@ -9571,7 +9752,8 @@ paced growth of the notelist."
   "Return a link to note PATH labelled TITLE, in Markdown if MD.
 Brackets would break a link: a title gets parentheses instead, and a
 path with brackets is listed without a link."
-  (let ((label (string-replace "]" ")" (string-replace "[" "(" title))))
+  (let ((label (bidi-string-mark-left-to-right
+                (string-replace "]" ")" (string-replace "[" "(" (nvemacs--drawable title))))))
     (cond ((string-match-p "[][<>\n]" path) label)
           (md (format "[%s](<file:%s>)" label path))
           (t (format "[[file:%s][%s]]" path label)))))
@@ -9730,7 +9912,7 @@ directory for new notes and the read-only docs directory."
                             (list (concat "%." ext))))))
                (format "- %s: %s (%s)" ext (nvemacs--group-digits (car r))
                        (funcall size (cadr r)))))
-           nvemacs-import-extensions "\n"))
+           (nvemacs--note-extensions) "\n"))
       ("directories" . ,(nvemacs--homepage-directories md))
       ("index-file" . ,(nvemacs--homepage-code index md))
       ("index-size" . ,(funcall size (file-attribute-size (file-attributes index))))
@@ -9871,6 +10053,7 @@ A crash skips the exit write, so none of this can be stored in it."
            (when (> malformed 0)
              (list (concat (funcall plural malformed "note is malformed" "notes are malformed")
                            ": M-x nvemacs-index-malformed")))
+           (let ((u (nvemacs--unwatched-text))) (and u (list u)))
            (mapcar (lambda (d) (concat "Watched directory not found: " (nvemacs--homepage-code d md)
                                        " (create it, remove it with M-x nvemacs-index-directory-remove,"
                                        " or add another with M-x nvemacs-index-directory-add)"))
@@ -10186,6 +10369,7 @@ the notelist is measured and logged (startup.jsonl)."
   (interactive)
   (nvemacs--require-sqlite)              ; before anything is created
   (nvemacs--data-gitignore)              ; before any copy of a note
+  (nvemacs--encrypted-extensions-warn)
   (nvemacs--comments-restore)            ; before an index may be built
   (nvemacs--history-start-session)
   (nvemacs--directories-load)

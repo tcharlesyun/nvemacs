@@ -20,6 +20,8 @@ Press =RET= to open it or, when nothing matches, to create a note titled
 with what you typed.  Your notes stay ordinary files, in Org, Markdown
 or plain text, in the directories you choose.
 
+[[file:docs/nvemacs-guide.png]]
+
 nvEmacs is pure Emacs Lisp: it searches with a SQLite full-text index
 that Emacs opens directly, so it needs no other packages or servers.
 
@@ -101,6 +103,7 @@ details of how nvEmacs can be used and how it works.
 | [[file:docs/SETTINGS.org][SETTINGS.org]]         | Every setting, with its default                   |
 | [[file:docs/TEMPLATES.org][TEMPLATES.org]]        | Changing the home page and new notes              |
 | [[file:docs/PERFORMANCE.org][PERFORMANCE.org]]      | How nvEmacs handles large collections             |
+| [[file:docs/ENCRYPTION.org][ENCRYPTION.org]]       | Why nvEmacs doesn't read encrypted files          |
 | [[file:docs/ACKNOWLEDGEMENTS.org][ACKNOWLEDGEMENTS.org]] | The projects that inspired nvEmacs                |
 | [[file:docs/LLM.org][LLM.org]]              | How nvEmacs was made                              |
 

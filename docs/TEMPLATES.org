@@ -235,6 +235,7 @@ which are slightly different: see [[#style-placeholders][Style placeholders]].  
 | ={directories}=           | a list of your watched directories, and where new notes go               |
 | ={docs-acknowledgements}= | the path of =docs/ACKNOWLEDGEMENTS.org=, where nvEmacs is installed        |
 | ={docs-commands}=         | the path of =docs/COMMANDS.org=, where nvEmacs is installed                |
+| ={docs-encryption}=       | the path of =docs/ENCRYPTION.org=, where nvEmacs is installed              |
 | ={docs-guide}=            | the path of =docs/GUIDE.org=, where nvEmacs is installed                   |
 | ={docs-install}=          | the path of =docs/INSTALL.org=, where nvEmacs is installed                 |
 | ={docs-llm}=              | the path of =docs/LLM.org=, where nvEmacs is installed                     |

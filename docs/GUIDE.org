@@ -127,7 +127,7 @@ another buffer with =C-x b=.
 :CUSTOM_ID: find-your-way-around
 :END:
 
-# TODO: add a screenshot of nvEmacs running with sample notes.
+[[file:nvemacs.png]]
 
 nvEmacs has three areas, with the same roles as those in Notational
 Velocity:
@@ -577,8 +577,11 @@ directories.  You can change these file types with
 unless you chose to leave them out, but hidden directories are not.
 
 nvEmacs skips files over 10 MB, binary files and files that are not
-saved as UTF-8.  To see which files it skipped, use =M-x
-nvemacs-index-skipped=.
+saved as UTF-8.  It never reads encrypted files, for the reasons in
+[[file:ENCRYPTION.org][ENCRYPTION.org]].  It also skips a file whose name contains a line
+break, a tab or another control character, because programs can misread
+such a name; once you rename the file, nvEmacs reads it again.  To see
+which files it skipped, use =M-x nvemacs-index-skipped=.
 
 Pages in the nvEmacs docs directory open read-only, because an upgrade
 replaces that directory.  A line at the top of each page explains

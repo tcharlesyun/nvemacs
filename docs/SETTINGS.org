@@ -552,7 +552,9 @@ Where to save your search history.  With =nil=, it is saved as
 
 Default: =("org" "md" "txt")=
 
-The types of files that nvEmacs treats as notes.
+The types of files that nvEmacs treats as notes.  Encrypted files are
+never notes: nvEmacs ignores =gpg=, =pgp= and =asc= here and says so when
+it starts.  See [[file:ENCRYPTION.org][ENCRYPTION.org]] for the reasons.
 
 *** nvemacs-import-max-size
 

@@ -14,8 +14,8 @@
 
 This page takes you from a copy of Emacs to a running nvEmacs.  Most
 people need only the first three sections.  The later ones are there
-for when you want to upgrade, change your directories or install
-nvEmacs by hand.
+for when you want to upgrade, change your directories, install nvEmacs
+by hand or remove it.
 
 - [[#before-you-begin][Before you begin]]
 - [[#install-nvemacs][Install nvEmacs]]
@@ -25,6 +25,7 @@ nvEmacs by hand.
 - [[#choose-your-directories][Choose your directories]]
 - [[#extra-steps-for-a-manual-installation][Extra steps for a manual installation]]
 - [[#when-nvemacs-is-loaded][When nvEmacs is loaded]]
+- [[#uninstall][Uninstall]]
 
 
 ** Before you begin
@@ -327,6 +328,82 @@ become available once nvEmacs is running.
 If you installed it by hand, Emacs doesn't know about any of the
 commands until it reads =(require 'nvemacs)=, so keep that line in your
 init file.
+
+
+** Uninstall
+:PROPERTIES:
+:CUSTOM_ID: uninstall
+:END:
+
+Removing nvEmacs never touches your notes.  They are ordinary files in
+your own directories, including the notes you made with nvEmacs, and
+they stay where they are.  What nvEmacs leaves behind is its data
+directory, which you can keep in case you come back, or delete, as
+described below.
+
+1. *Rescue any edits that are waiting.*  If Emacs ever stopped while
+   you were editing a note, the only copy of those edits may still be
+   in the data directory.  Type =M-x nvemacs-edits-recover=, and use or
+   discard each note it lists.
+
+2. *Find where nvEmacs keeps its files.*  Type =M-x nvemacs-report-index=:
+   its first line is the data directory, usually =~/.emacs.d/nvemacs/=.
+   Then look in your init file, and in your =custom-file= if you use
+   Customize, for the settings listed in the second table below, which
+   put a file somewhere else.
+
+3. *Remove nvEmacs from your init file.*  Delete the =use-package
+   nvemacs= form, or the =require= and =add-to-list= lines if you
+   installed it by hand, together with the =F8= key and any other
+   =nvemacs-= settings.  Do this before the next step: while the
+   =use-package= form is there, Emacs installs nvEmacs again the next
+   time it starts.
+
+4. *Delete the package.*  If you installed it with use-package or =M-x
+   package-vc-install=, type =M-x package-delete=, press =RET=, enter
+   =nvemacs= and press =RET= again.  That removes nvEmacs from
+   =~/.emacs.d/elpa/=, together with its compiled files.  If you
+   installed it by hand, delete your copy of the repository instead.
+
+5. *Restart Emacs.*
+
+*** Directories and files you may want to delete
+
+The data directory holds everything that nvEmacs wrote, and nothing
+else uses it, so deleting it removes the rest of nvEmacs.  Its index
+holds a copy of the text of every note you watched, so delete it if
+you don't want that copy to stay on your disk and in your backups.
+Before you do, decide about the files that can't be made again:
+
+| In the data directory | What it holds                                          | Keep it if                    |
+|-----------------------+--------------------------------------------------------+-------------------------------|
+| =settings.eld=        | your watched directories and other choices             | you may install nvEmacs again |
+| =dates.eld=           | the Added date of every note                           | you may install nvEmacs again |
+| =pending/=            | edits waiting to be saved, after a crash the only copy | step 1 listed a note you need |
+| =discarded/=          | edits you discarded, for 7 days                        | you want one of them back     |
+
+Everything else in it is rebuilt by nvEmacs, or is something you can do
+without: the index (=index.sqlite=), =state.eld=, your search history
+(=history.jsonl=), the home page, =malformed.org=, =session-times.eld= and
+the logs in =nvemacs-log/=.  See section "The data directory" in
+[[file:GUIDE.org][GUIDE.org]] for the whole list.
+
+A file is somewhere else only if your init file says so.  The settings
+=nvemacs-index-file=, =nvemacs-settings-file=, =nvemacs-dates-file=,
+=nvemacs-state-file=, =nvemacs-searchbar-history-file=,
+=nvemacs-homepage-file= and =nvemacs-log-directory= each move one of the
+files above out of the data directory, so look for it where the setting
+points.  =nvemacs-template-directory= points to your own templates,
+often in =~/.nvemacs/templates/=: they are your own work, so keep them
+if you may come back.
+
+You may also have made these, if you followed other parts of the
+manual:
+
+- the trial directory from [[file:GUIDE.org][GUIDE.org]], usually =~/nvemacs-try/=, which
+  holds copies of your notes and their own data directory;
+- the file =~/.ssh/nvemacs_allowed_signers= and the copy of the
+  repository in =nvemacs-check/=, from [[#check-a-release][Check a release]].
 
 
 ** Where to go next

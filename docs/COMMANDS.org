@@ -352,13 +352,17 @@ directories" in [[file:INSTALL.org][INSTALL.org]] explains both ways.
 :END:
 
 The index is what makes searches fast.  nvEmacs normally keeps it up
-to date for you.  If a note seems to be missing or out of date, try
+to date for you, following changes in up to 100 directories as they
+happen.  If your notes are spread over more directories than that, the
+others are checked whenever Emacs regains focus, and the home page says
+how many there are.  If a note seems to be missing or out of date, try
 these steps in order:
 
 1. Press =C-c C-g= to check your directories for changes and search
    again.
 2. Use =M-x nvemacs-index-skipped= to see whether the note was left out,
-   and why.  It may be too large, binary, or not saved as UTF-8.
+   and why.  It may be too large, binary, not saved as UTF-8, or named
+   with a control character such as a line break.
 3. Use =M-x nvemacs-index-rebuild= to build the index again from every
    note.  This can take a while if you have a large collection.  Your
    notes and their Added dates are not affected.
