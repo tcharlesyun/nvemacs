@@ -106,6 +106,19 @@ details of how nvEmacs can be used and how it works.
 
 To see which version you are running, type =M-x nvemacs-version=.
 
+** Signed releases
+:PROPERTIES:
+:CUSTOM_ID: signed-releases
+:END:
+
+Starting with the release after 0.1.0, every release commit and its tag
+are signed with the author's SSH key, so GitHub shows them as
+"Verified".  The earlier commits were made before releases were signed,
+and GitHub shows them as "Unverified".  That means only that they have
+no signature to check, not that anything in them changed.  To check a
+release on your own computer before you upgrade, see section "Check a
+release" in [[file:docs/INSTALL.org][INSTALL.org]].
+
 ** License
 :PROPERTIES:
 :CUSTOM_ID: license

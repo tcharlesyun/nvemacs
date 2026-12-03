@@ -4,7 +4,7 @@
 
 ;; Author: T. Charles Yun
 ;; Assisted-by: LLM/Claude Code (2026)
-;; Version: 0.1.0
+;; Version: 0.1.1
 ;; Package-Requires: ((emacs "29.1"))
 ;; Keywords: convenience, text, notes, Notational Velocity
 ;; URL: https://github.com/tcharlesyun/nvemacs
@@ -218,12 +218,59 @@ That is `nvemacs-index-file', or index.sqlite in `nvemacs-data-directory'."
 A note or query containing one is routed to the _other tables.")
 
 (defconst nvemacs--org-heading-regexp
-  "^\\*+[ \t]+\\(.*?\\)\\(?:[ \t]+:[[:alnum:]_@#%:]+:\\)?[ \t]*$"
-  "An Org heading; group 1 is its text without stars and tags.
+  "^\\*+[ \t]+\\(.*\\)$"
+  "An Org heading; group 1 is the rest of its line.
+`nvemacs--heading-text' takes the text from it, without tags.  A lazy
+group before optional tags and spaces was quadratic in a run of spaces:
+a heading line of 40,000 took 30 s to read.
 Per-note code shares regexp strings where it can: Emacs caches only ~20
 compiled regexps, and import code using more distinct ones per note made
 every `insert-file-contents' recompile its own (rebuild 3.7 s -> 5 s,
 measured 2026-11-19).")
+
+(defun nvemacs--trim (s &optional chars)
+  "Return S without leading and trailing CHARS.
+CHARS is a list of characters, by default space, tab, newline and return.
+Unlike `string-trim', the time is linear in the length of S: its default
+regexp, tried from each position of a long run of spaces, was quadratic,
+and the strings trimmed here come from notes."
+  (let ((chars (or chars '(?\s ?\t ?\n ?\r))) (b 0) (e (length s)))
+    (while (and (< b e) (memq (aref s b) chars)) (setq b (1+ b)))
+    (while (and (> e b) (memq (aref s (1- e)) chars)) (setq e (1- e)))
+    (if (and (= b 0) (= e (length s))) s (substring s b e))))
+
+(defun nvemacs--trim-right (s)
+  "Return S without trailing spaces, tabs, newlines and returns.
+Linear in the length of S, unlike `string-trim-right' (see `nvemacs--trim')."
+  (let ((e (length s)))
+    (while (and (> e 0) (memq (aref s (1- e)) '(?\s ?\t ?\n ?\r))) (setq e (1- e)))
+    (if (= e (length s)) s (substring s 0 e))))
+
+(defun nvemacs--heading-text (beg end org)
+  "Return the text of the heading between BEG and END in the buffer.
+BEG and END are group 1 of `nvemacs--org-heading-regexp', with ORG
+non-nil, or of `nvemacs--md-section-regexp'.  The text starts after all
+the spaces that follow the stars or #s.  Spaces after it go, and so do
+an Org heading's tags or a Markdown heading's closing #s, when spaces
+come before them inside the text.  This is what the old regexps gave
+\(test/nvemacs-linear-test.el keeps them), but the line is scanned once
+from each end, so the time is linear in its length."
+  (save-excursion
+    (goto-char beg)
+    (skip-chars-forward " \t" end)
+    (let ((start (point)))
+      (goto-char end)
+      (skip-chars-backward " \t" start)
+      (let ((p (point)))
+        (if org
+            (skip-chars-backward "[:alnum:]_@#%:" start)
+          (skip-chars-backward "#" start))
+        (when (and (< (point) p) (> (point) start) (memq (char-before) '(?\s ?\t))
+                   (or (not org)
+                       (and (eq (char-after) ?:) (eq (char-before p) ?:) (>= (- p (point)) 3))))
+          (skip-chars-backward " \t" start)
+          (setq p (point)))
+        (buffer-substring-no-properties start p)))))
 
 (defconst nvemacs--title-store-max 300
   "Characters of a title kept in the index for display.")
@@ -234,7 +281,7 @@ This is more than any window shows.")
 
 (defun nvemacs--store-title (title)
   "Return TITLE trimmed and cut to `nvemacs--title-store-max' characters."
-  (let ((s (string-trim title)))
+  (let ((s (nvemacs--trim title)))
     (if (> (length s) nvemacs--title-store-max) (substring s 0 nvemacs--title-store-max) s)))
 
 (defun nvemacs--match-title (title)
@@ -250,8 +297,8 @@ and what the notelist shows in bold."
              ;; A cut that already ends a word (a space follows) is kept.
              (at-word (memq (aref title (length cut)) '(?\s ?\t)))
              (sp (and (not at-word) (string-match-p "[ \t][^ \t]*\\'" cut)))
-             (match (string-trim-right (if (and sp (> sp 0)) (substring cut 0 sp) cut))))
-        (cons match (string-trim (substring title (length match))))))))
+             (match (nvemacs--trim-right (if (and sp (> sp 0)) (substring cut 0 sp) cut))))
+        (cons match (nvemacs--trim (substring title (length match))))))))
 
 (defconst nvemacs--date-regexp
   (concat "\\`[ \t\"'<[]*\\([0-9]\\{4\\}\\)-\\([0-9]\\{2\\}\\)-\\([0-9]\\{2\\}\\)"
@@ -331,7 +378,7 @@ The filename must start with a timestamp such as 2024-05-01 or
 
 (defun nvemacs--norm-line (s)
   "S without heading markers, case, punctuation, `_' or extra spaces."
-  (string-trim (downcase (replace-regexp-in-string
+  (nvemacs--trim (downcase (replace-regexp-in-string
                           "[_[:space:][:punct:]]+" " "
                           (replace-regexp-in-string "\\`[ \t]*\\(?:\\*+\\|#+\\)[ \t]+" "" s)))))
 
@@ -345,7 +392,7 @@ They are the same if they are equal ignoring case, or else (only when
 their lengths are close) equal ignoring heading markers, punctuation,
 `_' and spaces.  The cheap test first keeps regexps out of the common
 case."
-  (let ((line (string-trim line)))
+  (let ((line (nvemacs--trim line)))
     (or (string-equal-ignore-case line title)
         (and (< (abs (- (length line) (length title))) 12)
              (equal (nvemacs--norm-line line) (nvemacs--norm-line title))))))
@@ -376,7 +423,7 @@ regexps: see `nvemacs--org-heading-regexp'."
         (nvemacs--delete-line))
       (goto-char (point-min))
       (cond (org (while (re-search-forward nvemacs--org-heading-regexp nil t) ; stars and tags
-                   (replace-match "\\1" t)))
+                   (replace-match (nvemacs--heading-text (match-beginning 1) (match-end 1) t) t t)))
             (md (while (re-search-forward "^#+[ \t]+" nil t) (replace-match ""))))
       ;; Collapse whitespace runs to one space, up to the preview length.
       (goto-char (point-min))
@@ -389,7 +436,7 @@ regexps: see `nvemacs--org-heading-regexp'."
           (when (> (point) p)
             (delete-region p (point))
             (insert " "))))
-      (string-trim-right (buffer-substring-no-properties
+      (nvemacs--trim-right (buffer-substring-no-properties
                           (point-min) (min (point-max) (+ (point-min) nvemacs--preview-max)))))))
 
 (defun nvemacs--filename-base (path)
@@ -402,7 +449,7 @@ regexps: see `nvemacs--org-heading-regexp'."
 Return nil if the filename is only a date stamp: nothing is left after
 the timestamp, or only digits and separators (`2024-05-01',
 `2024-05-01-10h00m')."
-  (let ((base (string-trim (replace-regexp-in-string "_+" " " (nvemacs--filename-base path)))))
+  (let ((base (nvemacs--trim (replace-regexp-in-string "_+" " " (nvemacs--filename-base path)))))
     (unless (string-match-p "\\`[0-9hmHM .:_-]*\\'" base) base)))
 
 (defun nvemacs--filename-spelling (path)
@@ -414,7 +461,7 @@ indexed too.  It is the filename without directory, extension and
 timestamp, with no `_' at either end; nil when it has no `_' or is
 only a date stamp."
   (when (nvemacs--filename-title path)
-    (let ((s (string-trim (nvemacs--filename-base path) "[_ \t]+" "[_ \t]+")))
+    (let ((s (nvemacs--trim (nvemacs--filename-base path) '(?_ ?\s ?\t))))
       (and (string-search "_" s) s))))
 
 (defun nvemacs--org-heading ()
@@ -422,7 +469,7 @@ only a date stamp."
   (save-excursion
     (goto-char (point-min))
     (when (re-search-forward nvemacs--org-heading-regexp nil t)
-      (let ((h (match-string-no-properties 1)))
+      (let ((h (nvemacs--heading-text (match-beginning 1) (match-end 1) t)))
         (unless (string-empty-p h) h)))))
 
 (defun nvemacs--md-heading ()
@@ -433,8 +480,8 @@ only a date stamp."
       (while (and (not found) (not (eobp)))
         (cond ((looking-at "[ \t]*\\(```\\|~~~\\)") (setq fence (not fence)))
               ((and (not fence)
-                    (looking-at "#[ \t]+\\(.*?\\)\\(?:[ \t]+#+\\)?[ \t]*$"))
-               (setq found (match-string-no-properties 1))))
+                    (looking-at "#[ \t]+\\(.*\\)$"))
+               (setq found (nvemacs--heading-text (match-beginning 1) (match-end 1) nil))))
         (forward-line 1))
       (and found (not (string-empty-p found)) found))))
 
@@ -506,7 +553,7 @@ Group 1 is the block's type.  Use it with `case-fold-search' on.")
 (defun nvemacs--section-text (s)
   "Return heading text S trimmed, each run of spaces and tabs one space.
 A phrase typed with one space then matches however the heading spaced it."
-  (string-trim (replace-regexp-in-string "[ \t]+" " " s)))
+  (nvemacs--trim (replace-regexp-in-string "[ \t]+" " " s)))
 
 (defun nvemacs--org-sections ()
   "Return the Org headings in the buffer as ((TEXT . POS) ...), in order.
@@ -527,17 +574,19 @@ heading inside a block is code, as a key there is (`nvemacs--org-scan')."
                              (min (point-max) (1+ (point)))
                            next))))
            ((looking-at nvemacs--org-heading-regexp)
-            (let ((text (nvemacs--section-text (match-string-no-properties 1))))
+            (let ((text (nvemacs--section-text
+                         (nvemacs--heading-text (match-beginning 1) (match-end 1) t))))
               (unless (string-empty-p text) (push (cons text bol) out)))
             (goto-char next))
            (t (goto-char next))))))
     (nreverse out)))
 
 (defconst nvemacs--md-section-regexp
-  " \\{0,3\\}#\\{1,6\\}[ \t]+\\(.*?\\)\\(?:[ \t]+#+\\)?[ \t]*$"
+  " \\{0,3\\}#\\{1,6\\}[ \t]+\\(.*\\)$"
   "A Markdown ATX heading, for `looking-at' at the start of a line.
-It is one to six # and a space (CommonMark).  Group 1 is its text,
-without a closing run of #.")
+It is one to six # and a space (CommonMark).  Group 1 is the rest of
+the line: `nvemacs--heading-text' takes the text from it, without a
+closing run of #.  See `nvemacs--org-heading-regexp' for why.")
 
 (defun nvemacs--md-sections (fm)
   "Return the ATX headings in the Markdown buffer as ((TEXT . POS) ...).
@@ -551,7 +600,8 @@ line starts."
         (beginning-of-line)
         (cond ((looking-at "[ \t]*\\(?:```\\|~~~\\)") (setq fence (not fence)))
               ((and (not fence) (looking-at nvemacs--md-section-regexp))
-               (let ((text (nvemacs--section-text (match-string-no-properties 1))))
+               (let ((text (nvemacs--section-text
+                            (nvemacs--heading-text (match-beginning 1) (match-end 1) nil))))
                  (unless (string-empty-p text) (push (cons text (point)) out)))))
         (forward-line 1)))
     (nreverse out)))
@@ -621,10 +671,29 @@ the whole block up to the end of its closing line; IBEG..IEND its inside
             (when (re-search-forward (if (eq type 'yaml) "^---[ \t]*$" "^\\+\\+\\+[ \t]*$") nil t)
               (list type (point-min) (match-end 0) ibeg (match-beginning 0)))))))))
 
-(defconst nvemacs--yaml-double-quoted "\"\\(\\(?:[^\"\\\\]\\|\\\\.\\)*\\)\""
-  "A double-quoted YAML scalar; group 1 is its text, escapes not undone.")
-(defconst nvemacs--yaml-single-quoted "'\\(\\(?:[^']\\|''\\)*\\)'"
-  "A single-quoted YAML scalar; group 1 is its text, '' not undone.")
+(defun nvemacs--quoted-scalar (s comment)
+  "If S is one quoted YAML scalar, return its text with escapes undone.
+Otherwise return nil.  With COMMENT, a comment may follow the closing
+quote: spaces, then #.  In double quotes a backslash escapes the next
+character; in single quotes '' is one '.  S is scanned once: a regexp
+whose group repeats per character overflowed the regexp stack on a long
+unclosed quote, and the note could not be read."
+  (let* ((n (length s)) (q (and (> n 0) (aref s 0))) (i 1) (end nil))
+    (when (memq q '(?\" ?'))
+      (while (and (not end) i (< i n))
+        (let ((c (aref s i)))
+          (cond ((and (eq q ?\") (eq c ?\\))
+                 (setq i (and (< (1+ i) n) (not (eq (aref s (1+ i)) ?\n)) (+ i 2))))
+                ((and (eq q ?') (eq c ?') (< (1+ i) n) (eq (aref s (1+ i)) ?')) (setq i (+ i 2)))
+                ((eq c q) (setq end (1+ i)))
+                (t (setq i (1+ i))))))
+      (when (and end
+                 (or (= end n)
+                     (and comment (memq (aref s end) '(?\s ?\t))
+                          (let ((j end))
+                            (while (and (< j n) (memq (aref s j) '(?\s ?\t))) (setq j (1+ j)))
+                            (and (< j n) (eq (aref s j) ?#) (not (string-search "\n" s j)))))))
+        (nvemacs--yaml-unescape (string q) (substring s 1 (1- end)))))))
 
 (defun nvemacs--yaml-unescape (quote text)
   "TEXT of a YAML scalar in QUOTE (a string, \" or '), its escapes undone.
@@ -637,12 +706,8 @@ Double quotes: \\\" \\\\ \\n \\t; single quotes: '' is one '."
 (defun nvemacs--md-unquote (s)
   "Return S trimmed and without one pair of matching outer quotes.
 The quoted text has its YAML escapes undone (`nvemacs--yaml-unescape')."
-  (let ((s (string-trim s)))
-    (cond ((string-match (concat "\\`" nvemacs--yaml-double-quoted "\\'") s)
-           (nvemacs--yaml-unescape "\"" (match-string 1 s)))
-          ((string-match (concat "\\`" nvemacs--yaml-single-quoted "\\'") s)
-           (nvemacs--yaml-unescape "'" (match-string 1 s)))
-          (t s))))
+  (let ((s (nvemacs--trim s)))
+    (or (nvemacs--quoted-scalar s nil) s)))
 
 (defconst nvemacs--yaml-plain-words '("y" "n" "yes" "no" "on" "off" "true" "false" "null" "~")
   "Plain words YAML reads as true, false or null (YAML 1.1, 1.2), any case.")
@@ -696,8 +761,8 @@ FM is as `nvemacs--md-front-matter' returns it.  The entry is a plist:
             (let ((beg (match-beginning 0)) (end (match-end 0)))
               (list :tags (nvemacs--md-list-items (match-string-no-properties 1)) :form (car fm)
                     :beg beg :end end)))
-        (when (re-search-forward "^tags:[ \t]*\\(.*?\\)[ \t]*$" iend t)
-          (let ((v (match-string-no-properties 1))
+        (when (re-search-forward "^tags:[ \t]*\\(.*\\)$" iend t)
+          (let ((v (nvemacs--trim-right (match-string-no-properties 1)))
                 (beg (match-beginning 0))
                 (end (match-end 0)))
             (cond
@@ -707,9 +772,9 @@ FM is as `nvemacs--md-front-matter' returns it.  The entry is a plist:
              ((string-empty-p v)
               (let ((items nil) (indent nil))
                 (forward-line 1)
-                (while (and (< (point) iend) (looking-at "\\([ \t]*\\)-[ \t]+\\(.*?\\)[ \t]*$"))
+                (while (and (< (point) iend) (looking-at "\\([ \t]*\\)-[ \t]+\\(.*\\)$"))
                   (setq indent (or indent (match-string-no-properties 1)))
-                  (push (nvemacs--md-unquote (match-string-no-properties 2)) items)
+                  (push (nvemacs--md-unquote (nvemacs--trim-right (match-string-no-properties 2))) items)
                   (setq end (match-end 0))
                   (forward-line 1))
                 (list :tags (nreverse items) :form 'block :beg beg :end end
@@ -795,7 +860,7 @@ lines that matter, so a long note costs little (see
       (beginning-of-line)
       ;; A bare mode line, such as `; -*-Org-*-'.
       (when (and (< (point) header-end) (looking-at "[^#\n]*-\\*-.*-\\*-.*$"))
-        (push (list nil (string-trim (match-string-no-properties 0)) "comment" (point)) fields)
+        (push (list nil (nvemacs--trim (match-string-no-properties 0)) "comment" (point)) fields)
         (push (cons (point) (line-beginning-position 2)) strip))
       (goto-char (point-min))
       (while (re-search-forward "^[ \t]*\\(?:#\\|:PROPERTIES:\\)" nil t)
@@ -812,7 +877,7 @@ lines that matter, so a long note costs little (see
               (goto-char (or end next))))
            ((looking-at "[ \t]*#\\+\\([^ \t\n:]+\\):[ \t]*\\(.*\\)$")
             (let* ((key (match-string-no-properties 1))
-                   (val (string-trim (match-string-no-properties 2)))
+                   (val (nvemacs--trim (match-string-no-properties 2)))
                    (up (upcase key)))
               (push (cons bol next) strip)
               (unless (equal up "END")
@@ -828,7 +893,7 @@ lines that matter, so a long note costs little (see
             (goto-char next))
            ((looking-at "[ \t]*#\\(?:[ \t]+\\|$\\)")
             (if in-header
-                (let ((text (string-trim (buffer-substring-no-properties (match-end 0) (max (match-end 0) (1- next))))))
+                (let ((text (nvemacs--trim (buffer-substring-no-properties (match-end 0) (max (match-end 0) (1- next))))))
                   (push (cons bol next) strip)
                   (unless (string-empty-p text)
                     (push (list nil text "comment" bol) fields)))
@@ -841,7 +906,7 @@ lines that matter, so a long note costs little (see
                 (while (< (point) end)
                   (when (looking-at "[ \t]*:\\([^ \t\n:]+\\):[ \t]*\\(.*\\)$")
                     (let ((key (match-string-no-properties 1))
-                          (val (string-trim (match-string-no-properties 2))))
+                          (val (nvemacs--trim (match-string-no-properties 2))))
                       (unless (string-equal-ignore-case key "END")
                         (push (list key val (if in-header "header" "body") (point)) fields)
                         (when in-header
@@ -870,13 +935,38 @@ lines that matter, so a long note costs little (see
 (defun nvemacs--value-scalar (s)
   "Return front-matter value S without quotes or a trailing comment.
 A quoted value has its YAML escapes undone (`nvemacs--yaml-unescape')."
-  (let ((s (string-trim s)) (after "\\(?:[ \t]+#.*\\)?\\'"))
-    (cond ((string-match (concat "\\`" nvemacs--yaml-double-quoted after) s)
-           (nvemacs--yaml-unescape "\"" (match-string 1 s)))
-          ((string-match (concat "\\`" nvemacs--yaml-single-quoted after) s)
-           (nvemacs--yaml-unescape "'" (match-string 1 s)))
-          ((string-match "[ \t]+#.*\\'" s) (substring s 0 (match-beginning 0)))
+  (let ((s (nvemacs--trim s)) (quoted nil))
+    (cond ((setq quoted (nvemacs--quoted-scalar s t)) quoted)
+          ;; Cut at the first " #" after the last newline, and the spaces
+          ;; and tabs before it: a search for "[ \t]+#.*\\'" was quadratic
+          ;; in a run of spaces.
+          ((string-match "[ \t]#" s (let ((from 0) (k nil))
+                                      (while (setq k (string-search "\n" s from))
+                                        (setq from (1+ k)))
+                                      from))
+           (let ((i (match-beginning 0)))
+             (while (and (> i 0) (memq (aref s (1- i)) '(?\s ?\t))) (setq i (1- i)))
+             (substring s 0 i)))
           (t s))))
+
+(defconst nvemacs--yaml-key-regexp
+  (concat "\\([ \t]*\\)\\(-[ \t]+\\)?"
+          "\\(\"[^\"\n]+\"[ \t]*\\|'[^'\n]+'[ \t]*\\|[^ \t\n:#\"'-][^:\n]*\\)"
+          ":\\(?:[ \t]+\\(.*\\)\\)?$")
+  "A YAML key line: group 1 the indent, 2 a list dash, 3 the key, 4 the value.
+Group 3 ends at the colon, spaces and all, and is trimmed after: a lazy
+group before optional spaces was quadratic in a run of spaces.")
+
+(defconst nvemacs--toml-table-regexp
+  "[ \t]*\\[\\[?[ \t]*\\([^]\n]+\\)\\]\\]?[ \t]*$"
+  "A TOML table line; group 1 is its name, spaces and all.
+See `nvemacs--toml-table-name' and `nvemacs--yaml-key-regexp'.")
+
+(defun nvemacs--toml-table-name (s)
+  "Group 1 of `nvemacs--toml-table-regexp', S, as the table's name.
+Trailing spaces go, but one character always stays, as with the old
+lazy group (test/nvemacs-linear-test.el)."
+  (substring s 0 (max 1 (length (nvemacs--trim-right s)))))
 
 (defun nvemacs--yaml-fields (beg end)
   "Return the fields of the YAML between BEG and END.
@@ -892,13 +982,11 @@ can still be found."
           (cond
            ((looking-at "[ \t]*$"))
            ((looking-at "[ \t]*#[ \t]*\\(.*\\)$")
-            (push (list nil (string-trim (match-string-no-properties 1)) "comment" pos) out))
-           ((looking-at (concat "\\([ \t]*\\)\\(-[ \t]+\\)?"
-                                "\\(\"[^\"\n]+\"\\|'[^'\n]+'\\|[^ \t\n:#\"'-][^:\n]*?\\)"
-                                "[ \t]*:\\(?:[ \t]+\\(.*\\)\\)?$"))
+            (push (list nil (nvemacs--trim (match-string-no-properties 1)) "comment" pos) out))
+           ((looking-at nvemacs--yaml-key-regexp)
             (let* ((i (+ (length (match-string 1)) (length (or (match-string 2) ""))))
-                   (key (nvemacs--md-unquote (match-string-no-properties 3)))
-                   (raw (string-trim (or (match-string-no-properties 4) ""))))
+                   (key (nvemacs--md-unquote (nvemacs--trim-right (match-string-no-properties 3))))
+                   (raw (nvemacs--trim (or (match-string-no-properties 4) ""))))
               (while (and stack (>= (caar stack) i)) (pop stack))
               (let ((full (if stack (concat (cdar stack) "." key) key)))
                 (setq last full)
@@ -913,7 +1001,7 @@ can still be found."
                                 (or (looking-at "[ \t]*$")
                                     (progn (looking-at "[ \t]*")
                                            (> (- (match-end 0) (match-beginning 0)) i))))
-                      (push (string-trim (buffer-substring-no-properties (point) (line-end-position))) lines)
+                      (push (nvemacs--trim (buffer-substring-no-properties (point) (line-end-position))) lines)
                       (forward-line 1))
                     (forward-line -1)
                     (push (list full (string-join (delete "" (nreverse lines)) " ") "header" pos) out)))
@@ -927,7 +1015,7 @@ can still be found."
               (while (and stack (> (caar stack) i)) (pop stack))
               (let ((key (cdar stack)))
                 (push (list key val (if key "header" "comment") pos) out))))
-           (t (push (list last (string-trim (buffer-substring-no-properties (point) (line-end-position)))
+           (t (push (list last (nvemacs--trim (buffer-substring-no-properties (point) (line-end-position)))
                           (if last "header" "comment") pos)
                     out))))
         (forward-line 1))
@@ -957,48 +1045,57 @@ value.  A line it cannot read stays as a value without a key."
           (cond
            ((looking-at "[ \t]*$"))
            ((looking-at "[ \t]*#[ \t]*\\(.*\\)$")
-            (push (list nil (string-trim (match-string-no-properties 1)) "comment" pos) out))
-           ((looking-at "[ \t]*\\[\\[?[ \t]*\\([^]\n]+?\\)[ \t]*\\]\\]?[ \t]*$")
-            (setq prefix (match-string-no-properties 1)))
+            (push (list nil (nvemacs--trim (match-string-no-properties 1)) "comment" pos) out))
+           ((looking-at nvemacs--toml-table-regexp)
+            (setq prefix (nvemacs--toml-table-name (match-string-no-properties 1))))
            ((looking-at "[ \t]*\\(\"[^\"\n]+\"\\|'[^'\n]+'\\|[^ \t\n=#]+\\)[ \t]*=[ \t]*\\(.*\\)$")
             (let* ((key (nvemacs--md-unquote (match-string-no-properties 1)))
-                   (raw (string-trim (match-string-no-properties 2)))
+                   (raw (nvemacs--trim (match-string-no-properties 2)))
                    (full (if prefix (concat prefix "." key) key)))
               (when (and (string-prefix-p "[" raw) (not (string-search "]" raw)))
                 (while (and (not (string-search "]" raw)) (zerop (forward-line 1)) (< (point) end))
-                  (setq raw (concat raw " " (string-trim (buffer-substring-no-properties
+                  (setq raw (concat raw " " (nvemacs--trim (buffer-substring-no-properties
                                                           (point) (line-end-position)))))))
               (if (string-match "\\`\\[\\(.*\\)\\]" raw)
                   (dolist (it (nvemacs--md-list-items (match-string 1 raw)))
                     (push (list full it "header" pos) out))
                 (push (list full (nvemacs--value-scalar raw) "header" pos) out))))
-           (t (push (list nil (string-trim (buffer-substring-no-properties (point) (line-end-position)))
+           (t (push (list nil (nvemacs--trim (buffer-substring-no-properties (point) (line-end-position)))
                           "comment" pos)
                     out))))
         (forward-line 1))
       (nreverse out))))
 
+(defconst nvemacs--json-max-depth 32
+  "How deep JSON front matter is read: arrays and objects in one another.
+Below this, a value is kept as the empty string under its key.  The
+parser accepts JSON nested ~1,000 deep, and walking all of it ran past
+`max-lisp-eval-depth'.")
+
 (defun nvemacs--json-fields (beg)
-  "Return the fields of the JSON object at BEG, flattened like YAML."
+  "Return the fields of the JSON object at BEG, flattened like YAML.
+Only `nvemacs--json-max-depth' levels are read."
   (save-excursion
     (goto-char beg)
     (let ((out nil))
-      (cl-labels ((walk (key v)
+      (cl-labels ((walk (key v depth)
                     (cond
-                     ((vectorp v) (mapc (lambda (x) (walk key x)) v))
+                     ((and (or (vectorp v) (consp v)) (>= depth nvemacs--json-max-depth))
+                      (push (list key "" "header" nil) out))
+                     ((vectorp v) (mapc (lambda (x) (walk key x (1+ depth))) v))
                      ((consp v)
                       (dolist (kv v)
                         (let ((name (symbol-name (car kv))))
-                          (walk (if key (concat key "." name) name) (cdr kv)))))
+                          (walk (if key (concat key "." name) name) (cdr kv) (1+ depth)))))
                      (t (push (list key
-                                    (cond ((stringp v) (string-trim v))
+                                    (cond ((stringp v) (nvemacs--trim v))
                                           ((numberp v) (number-to-string v))
                                           ((eq v t) "true")
                                           ((eq v :false) "false")
                                           (t ""))
                                     "header" nil)
                               out)))))
-        (walk nil (json-parse-buffer :object-type 'alist :null-object :null :false-object :false)))
+        (walk nil (json-parse-buffer :object-type 'alist :null-object :null :false-object :false) 0))
       (nreverse out))))
 
 (defun nvemacs--md-scan (fm)
@@ -1048,7 +1145,7 @@ and blank lines are ignored."
       (with-temp-buffer
         (let ((coding-system-for-read 'utf-8)) (insert-file-contents f))
         (dolist (l (split-string (buffer-string) "\n"))
-          (let ((l (string-trim l)))
+          (let ((l (nvemacs--trim l)))
             (unless (or (string-empty-p l) (string= l "#") (string-prefix-p "# " l))
               (push (cons l 'file) out))))))
     (nreverse out)))
@@ -1210,6 +1307,30 @@ default is readable by the user only (`make-temp-file' creates 0600)."
       (error (ignore-errors (delete-file tmp))
              (signal (car err) (cdr err))))))
 
+(defconst nvemacs--data-gitignore-text
+  "# Written by nvEmacs.  This directory holds a copy of every note (the
+# index, pending/ and discarded/), so git leaves it out, all but the two
+# files to keep.  nvEmacs writes this file only when it is missing: to
+# keep everything in git, leave it empty.
+*
+!.gitignore
+!settings.eld
+!dates.eld
+"
+  "The .gitignore that nvEmacs writes in its data directory.")
+
+(defun nvemacs--data-gitignore ()
+  "Write a .gitignore in the data directory, unless it has one.
+The data directory is often inside a git repository of dotfiles, and
+it holds the text of every note.  An existing file, even an empty one,
+is the user's and is left alone."
+  (let ((file (expand-file-name ".gitignore" (nvemacs--private-directory
+                                              nvemacs-data-directory))))
+    (unless (file-exists-p file)
+      (with-temp-buffer
+        (insert nvemacs--data-gitignore-text)
+        (nvemacs--write-file file)))))
+
 (defun nvemacs--command-text (command expectation solution)
   "Return an error's text: COMMAND EXPECTATION.  SOLUTION.
 It says what was tried, what that needs and what to do next."
@@ -1285,45 +1406,55 @@ Without it there is no index, and nvEmacs cannot run."
 (defun nvemacs--db ()
   "Return the open index database, creating the schema if needed."
   (unless (and nvemacs--db (sqlitep nvemacs--db))
-    (nvemacs--require-sqlite)
-    (nvemacs--private-directory (file-name-directory (nvemacs--index-path)))
-    (setq nvemacs--db (with-file-modes #o700 (sqlite-open (nvemacs--index-path))))
+    (setq nvemacs--db (nvemacs--db-open (nvemacs--index-path))))
+  nvemacs--db)
+
+(defun nvemacs--db-open (path)
+  "Open the index database at PATH, creating the schema if needed.
+Return the database.  A rebuild opens its new index this way."
+  (nvemacs--require-sqlite)
+  (nvemacs--private-directory (file-name-directory path))
+  (let ((db (with-file-modes #o700 (sqlite-open path))))
+    ;; Deleted rows are overwritten with zeros, not left in free pages:
+    ;; otherwise a deleted or edited note's old text stays readable in the
+    ;; file until the next rebuild.  Per connection, so set at every open.
+    (sqlite-execute db "PRAGMA secure_delete = ON")
     (dolist (tbl nvemacs--tables)
       (sqlite-execute
-       nvemacs--db
+       db
        (format "CREATE VIRTUAL TABLE IF NOT EXISTS %s USING fts5(x, tokenize='trigram case_sensitive 0', detail=none)" tbl)))
-    (sqlite-execute nvemacs--db
+    (sqlite-execute db
                     "CREATE TABLE IF NOT EXISTS meta (id INTEGER PRIMARY KEY, path TEXT UNIQUE, size INTEGER, mtime INTEGER, title TEXT, other INTEGER, tmtime INTEGER, preview TEXT, created INTEGER, cguess INTEGER, added INTEGER, title_key TEXT, tags_key TEXT, cwall INTEGER, coff INTEGER)")
     ;; Tags: FOLDED is the tag through `nvemacs--fold' (search is
     ;; case-insensitive); TAG keeps the spelling for display; KIND file|section.
-    (sqlite-execute nvemacs--db
+    (sqlite-execute db
                     "CREATE TABLE IF NOT EXISTS tags (id INTEGER, tag TEXT, folded TEXT, kind TEXT)")
-    (sqlite-execute nvemacs--db "CREATE INDEX IF NOT EXISTS tags_folded ON tags(folded)")
-    (sqlite-execute nvemacs--db "CREATE INDEX IF NOT EXISTS tags_id ON tags(id)")
+    (sqlite-execute db "CREATE INDEX IF NOT EXISTS tags_folded ON tags(folded)")
+    (sqlite-execute db "CREATE INDEX IF NOT EXISTS tags_id ON tags(id)")
     ;; Fields: KEY as spelled, FKEY and FOLDED for search.  A header comment
     ;; has no key.  KIND is header, body or comment.
-    (sqlite-execute nvemacs--db
+    (sqlite-execute db
                     "CREATE TABLE IF NOT EXISTS fields (id INTEGER, key TEXT, fkey TEXT, value TEXT, folded TEXT, kind TEXT, pos INTEGER)")
-    (sqlite-execute nvemacs--db "CREATE INDEX IF NOT EXISTS fields_fkey ON fields(fkey)")
-    (sqlite-execute nvemacs--db "CREATE INDEX IF NOT EXISTS fields_id ON fields(id)")
+    (sqlite-execute db "CREATE INDEX IF NOT EXISTS fields_fkey ON fields(fkey)")
+    (sqlite-execute db "CREATE INDEX IF NOT EXISTS fields_id ON fields(id)")
     ;; Sections: a note's headings, TEXT as written (trimmed), FOLDED for
     ;; search, POS where the line starts.
-    (sqlite-execute nvemacs--db
+    (sqlite-execute db
                     "CREATE TABLE IF NOT EXISTS sections (id INTEGER, text TEXT, folded TEXT, pos INTEGER)")
-    (sqlite-execute nvemacs--db "CREATE INDEX IF NOT EXISTS sections_id ON sections(id)")
-    (sqlite-execute nvemacs--db
+    (sqlite-execute db "CREATE INDEX IF NOT EXISTS sections_id ON sections(id)")
+    (sqlite-execute db
                     "CREATE TABLE IF NOT EXISTS problems (id INTEGER, kind TEXT, line INTEGER, detail TEXT)")
-    (sqlite-execute nvemacs--db "CREATE INDEX IF NOT EXISTS problems_id ON problems(id)")
-    (sqlite-execute nvemacs--db
+    (sqlite-execute db "CREATE INDEX IF NOT EXISTS problems_id ON problems(id)")
+    (sqlite-execute db
                     "CREATE TABLE IF NOT EXISTS info (key TEXT PRIMARY KEY, value)")
-    (sqlite-execute nvemacs--db
+    (sqlite-execute db
                     "INSERT OR IGNORE INTO info VALUES ('generation', 0)")
     ;; An index an earlier version left readable by others is closed off.
     ;; SQLite gives its journal files the index's modes.
-    (let ((modes (file-modes (nvemacs--index-path))))
+    (let ((modes (file-modes path)))
       (when (and modes (/= 0 (logand modes #o077)))
-        (set-file-modes (nvemacs--index-path) #o600))))
-  nvemacs--db)
+        (set-file-modes path #o600)))
+    db))
 
 (defun nvemacs--bump-generation (db)
   "Count one more change to the index DB.
@@ -1346,6 +1477,11 @@ A notelist or cache drawn for an older generation is stale."
 
 (define-error 'nvemacs-skip "nvEmacs: note skipped")
 
+(defconst nvemacs--read-error-reason
+  "could not be read because of an error in nvEmacs, not in the note: "
+  "How the reason for a skip begins when reading the note raised an error.
+Such a skip is a bug to fix, so it is counted apart from the others.")
+
 (defvar nvemacs--skipped nil
   "Notes the last rebuild or reconcile could not index: ((PATH . REASON) ...).")
 
@@ -1354,7 +1490,9 @@ A notelist or cache drawn for an older generation is stale."
 The record is as `nvemacs--import-buffer' returns it.  ATTRS, if given,
 are PATH's file attributes, already read.  Signal `nvemacs-skip' with a
 reason when the note must not be indexed: too large, unreadable, binary
-or not UTF-8."
+or not UTF-8.  Any other error while reading it is a skip too, so one
+note never stops a rebuild or a check; with `debug-on-error' on, it is
+raised as it is."
   (let ((size (file-attribute-size (or attrs (file-attributes path)))))
     (when (and size (> size nvemacs-import-max-size))
       (signal 'nvemacs-skip (list (format "larger than %.1f MB"
@@ -1371,10 +1509,15 @@ or not UTF-8."
       (signal 'nvemacs-skip (list "not UTF-8")))
     (goto-char (point-min))
     (when (eq (char-after) #xFEFF) (delete-char 1))   ; byte-order mark
-    (let ((rec (nvemacs--import-buffer path)))
-      (unless (nvemacs--tags-in-file-p path)
-        (setf (nth 4 rec) (nvemacs--tags-clean (nvemacs--sister-tags path))))
-      rec)))
+    (condition-case-unless-debug err
+        (let ((rec (nvemacs--import-buffer path)))
+          (unless (nvemacs--tags-in-file-p path)
+            (setf (nth 4 rec) (nvemacs--tags-clean (nvemacs--sister-tags path))))
+          rec)
+      (nvemacs-skip (signal (car err) (cdr err)))
+      (error (signal 'nvemacs-skip
+                     (list (concat nvemacs--read-error-reason
+                                   (error-message-string err))))))))
 
 (defun nvemacs--insert-fields (db id fields)
   "Store FIELDS of note ID in DB.
@@ -1658,9 +1801,13 @@ Signals `nvemacs-skip' before writing anything."
          (if ,ok (sqlite-commit ,d) (sqlite-rollback ,d))))))
 
 (defun nvemacs--skip-summary ()
-  "Return a message suffix counting skipped notes, or \"\" if none."
+  "Return a message suffix counting skipped notes, or \"\" if none.
+Notes skipped because of an error in nvEmacs are counted apart."
   (if nvemacs--skipped
-      (format ", %d skipped (M-x nvemacs-index-skipped)" (length nvemacs--skipped))
+      (let ((bugs (cl-count-if (lambda (s) (string-prefix-p nvemacs--read-error-reason (cdr s)))
+                               nvemacs--skipped)))
+        (format ", %d skipped%s (M-x nvemacs-index-skipped)" (length nvemacs--skipped)
+                (if (> bugs 0) (format ", %d by an nvEmacs error" bugs) "")))
     ""))
 
 (defun nvemacs-index-skipped ()
@@ -1770,8 +1917,18 @@ Also sets `nvemacs--listed-dirs' and `nvemacs--listed-sisters'."
     (let ((s (round secs)))
       (format "%d min %d s" (/ s 60) (% s 60)))))
 
+(defconst nvemacs--sqlite-side-files '("-journal" "-wal" "-shm")
+  "Suffixes of the files SQLite may keep beside a database.")
+
+(defun nvemacs--delete-db-files (path)
+  "Delete the database at PATH and the files SQLite keeps beside it."
+  (dolist (f (cons path (mapcar (lambda (s) (concat path s)) nvemacs--sqlite-side-files)))
+    (when (or (file-exists-p f) (file-symlink-p f)) (delete-file f))))
+
 (defun nvemacs-index-rebuild ()
-  "Delete the index and build it from every note.
+  "Build the index from every note, in a new file that replaces the old.
+The old index stays whole until the new one is complete, so a rebuild
+stopped by \\[keyboard-quit], an error or a crash leaves it as it was.
 Say how long it took; the home page shows it too.  If settings.eld,
 which holds the watched directories, could not be read, this refuses to
 replace an index that can be used."
@@ -1782,40 +1939,62 @@ replace an index that can be used."
              (file-exists-p (nvemacs--index-path))
              (nvemacs--index-current-p))
     (nvemacs--directories-require 'nvemacs-index-rebuild))
-  (when nvemacs--db (sqlite-close nvemacs--db) (setq nvemacs--db nil))
-  (when (file-exists-p (nvemacs--index-path)) (delete-file (nvemacs--index-path)))
-  (let* ((db (nvemacs--db))
+  (let* ((index (nvemacs--index-path))
+         (new (concat index ".new"))
          (t0 (float-time))
-         (files (nvemacs--note-files))
-         (nvemacs--births (nvemacs--birth-times (mapcar #'car files)))
-         (n 0) secs)
-    (setq nvemacs--skipped nil
+         (n 0) (done nil) db secs skipped)
+    (nvemacs--delete-db-files new)        ; left by a rebuild that crashed
+    (setq db (nvemacs--db-open new))
+    (unwind-protect
+        (progn
+          ;; Bound, not set: a rebuild that stops keeps the old index, and
+          ;; with it the old skipped list and the comment setting it holds.
+          (let* ((nvemacs--skipped nil)
+                 (nvemacs--comments-held nil)
+                 (files (nvemacs--note-files))
+                 (nvemacs--births (nvemacs--birth-times (mapcar #'car files))))
+            (nvemacs--with-transaction db
+              (dolist (f files)
+                (condition-case err
+                    (progn (nvemacs--index-file db (car f) (cdr f))
+                           (when (zerop (% (cl-incf n) 1000))
+                             (sqlite-commit db) (sqlite-transaction db)))
+                  (nvemacs-skip (push (cons (car f) (cadr err)) nvemacs--skipped))))
+              (sqlite-execute db "INSERT OR REPLACE INTO info VALUES ('version', ?)"
+                              (list nvemacs--index-version))
+              (sqlite-execute db "INSERT OR REPLACE INTO info VALUES ('match_width', ?)"
+                              (list nvemacs-title-match-width))
+              (sqlite-execute db "INSERT OR REPLACE INTO info VALUES ('search_comments', ?)"
+                              (list (if nvemacs-search-comments 1 0)))
+              (sqlite-execute db "INSERT OR REPLACE INTO info VALUES ('rebuilt', ?)"
+                              (list (format-time-string "%F %R")))
+              (nvemacs--bump-generation db))
+            (nvemacs--dates-flush)
+            (dolist (tbl nvemacs--tables)
+              (sqlite-execute db (format "INSERT INTO %s(%s) VALUES('optimize')" tbl tbl)))
+            ;; Reclaim the pages 'optimize' frees: without it the file was
+            ;; 3.3x the text at 100 MB instead of ~1.6x (measured 2026-11-18).
+            (sqlite-execute db "VACUUM")
+            (setq secs (- (float-time) t0)
+                  skipped nvemacs--skipped)
+            (sqlite-execute db "INSERT OR REPLACE INTO info VALUES ('rebuilt_secs', ?)" (list secs)))
+          (sqlite-close db)
+          (setq db nil)
+          ;; The old index is closed before the rename, and files beside it
+          ;; deleted: SQLite would play a journal a crash left there into the
+          ;; new index, and some systems cannot replace an open file.
+          (when nvemacs--db (sqlite-close nvemacs--db) (setq nvemacs--db nil))
+          (dolist (s nvemacs--sqlite-side-files)
+            (let ((f (concat index s))) (when (file-exists-p f) (delete-file f))))
+          (rename-file new index t)
+          (setq done t))
+      (unless done
+        (when db (ignore-errors (sqlite-close db)))
+        (ignore-errors (nvemacs--delete-db-files new))))
+    (setq nvemacs--skipped skipped
           nvemacs--comments-held nil)
-    (nvemacs--with-transaction db
-      (dolist (f files)
-        (condition-case err
-            (progn (nvemacs--index-file db (car f) (cdr f))
-                   (when (zerop (% (cl-incf n) 1000))
-                     (sqlite-commit db) (sqlite-transaction db)))
-          (nvemacs-skip (push (cons (car f) (cadr err)) nvemacs--skipped))))
-      (sqlite-execute db "INSERT OR REPLACE INTO info VALUES ('version', ?)"
-                      (list nvemacs--index-version))
-      (sqlite-execute db "INSERT OR REPLACE INTO info VALUES ('match_width', ?)"
-                      (list nvemacs-title-match-width))
-      (sqlite-execute db "INSERT OR REPLACE INTO info VALUES ('search_comments', ?)"
-                      (list (if nvemacs-search-comments 1 0)))
-      (sqlite-execute db "INSERT OR REPLACE INTO info VALUES ('rebuilt', ?)"
-                      (list (format-time-string "%F %R")))
-      (nvemacs--bump-generation db))
-    (nvemacs--dates-flush)
-    (dolist (tbl nvemacs--tables)
-      (sqlite-execute db (format "INSERT INTO %s(%s) VALUES('optimize')" tbl tbl)))
-    ;; Reclaim the pages 'optimize' frees: without it the file was 3.3x the
-    ;; text at 100 MB instead of ~1.6x (measured 2026-11-18).
-    (sqlite-execute db "VACUUM")
+    (nvemacs--db)                         ; open, as before the rebuild
     (nvemacs--malformed-save)
-    (setq secs (- (float-time) t0))
-    (sqlite-execute db "INSERT OR REPLACE INTO info VALUES ('rebuilt_secs', ?)" (list secs))
     (message "nvEmacs: indexed %d notes in %s%s" n (nvemacs--duration secs) (nvemacs--skip-summary))
     n))
 
@@ -3989,7 +4168,7 @@ The rows on screen then belong to the previous search, so none are added.")
 (defun nvemacs--notelist-column-preference ()
   "`nvemacs-notelist-columns' as a list of known symbols, title included."
   (let* ((v nvemacs-notelist-columns)
-         (names (mapcar (lambda (n) (intern (downcase (string-trim (format "%s" n)))))
+         (names (mapcar (lambda (n) (intern (downcase (nvemacs--trim (format "%s" n)))))
                         (if (stringp v) (split-string v "," t "[ \t]+") v)))
          (out nil) (problems nil))
     (dolist (n names)
@@ -4379,7 +4558,7 @@ the init file.  An empty answer (WIDTH nil) measures the column again
 and stops keeping a width.  A width set in the init file wins: change it
 there."
   (interactive
-   (let ((s (string-trim (read-string "Notelist tags column width (empty: measure it): "
+   (let ((s (nvemacs--trim (read-string "Notelist tags column width (empty: measure it): "
                                       (and nvemacs--tags-width (number-to-string nvemacs--tags-width))))))
      (list (and (not (string-empty-p s)) (string-to-number s)))))
   (when (integerp nvemacs-notelist-tags-width)
@@ -6169,7 +6348,7 @@ killing the note does."
          (typed (and (nvemacs--on-searchbar-p) (not nvemacs--selected-title)))
          (syntax (and typed (nvemacs--query-check (nvemacs--search-text)))))
     (cond
-     ((and typed (string-empty-p (string-trim (nvemacs--query))))
+     ((and typed (string-empty-p (nvemacs--trim (nvemacs--query))))
       (nvemacs-note-new ""))
      ;; With parentheses, the user's rules (2026-11-27): a rejected search
      ;; opens nothing, though the last list is still up; nor does an empty
@@ -6182,7 +6361,7 @@ killing the note does."
      ((and (null path) (null nvemacs--shown) (plist-get syntax :grouped))
       (nvemacs--boolean-say 'no-note))
      ((and (null path) (null nvemacs--shown))
-      (nvemacs-note-new (string-trim (nvemacs--search-text))))
+      (nvemacs-note-new (nvemacs--trim (nvemacs--search-text))))
      ((null path)
       (message "%s" (nvemacs--command-text command "requires a note's row"
                                            "Move to a row and then re-run the command")))
@@ -6236,7 +6415,7 @@ The note takes the frame in the list-only arrangement, and always for
 (defun nvemacs--return-typed-empty-p ()
   "Return non-nil if no search is typed, even with a title on the searchbar."
   (with-current-buffer nvemacs--buffer-name
-    (string-empty-p (string-trim (or (nvemacs--search-text) "")))))
+    (string-empty-p (nvemacs--trim (or (nvemacs--search-text) "")))))
 
 (defun nvemacs--return-title-p ()
   "Return non-nil if a return should keep the note and show its title."
@@ -6408,11 +6587,16 @@ unless a window still shows them.  Its directory watches,
 timers and save hook stop.
 \\[nvemacs-searchbar-return] or \\[nvemacs] starts it again.
 While another frame still shows nvEmacs, only this frame is left and
-nvEmacs keeps running there."
+nvEmacs keeps running there; a message says so, since that frame may
+be hidden, and says that killing the buffer closes it everywhere."
   (interactive)
   (nvemacs--widths-save)
   (unless (nvemacs--leave-frame) (quit-window))
-  (unless (cl-some (lambda (f) (frame-parameter f 'nvemacs-active)) (frame-list))
+  (if (cl-some (lambda (f) (frame-parameter f 'nvemacs-active)) (frame-list))
+      (message "%s"
+               (substitute-command-keys
+                (format "nvEmacs is still open in another frame; \\[kill-buffer] %s closes it everywhere"
+                        nvemacs--buffer-name)))
     (when (get-buffer nvemacs--buffer-name) (kill-buffer nvemacs--buffer-name)))
   (nvemacs--sweep))
 
@@ -6929,7 +7113,7 @@ goes to the Trash."
 
 (defun nvemacs--searchbar-title ()
   "The Searchbar's text, trimmed: the title of a note made from it."
-  (string-trim (with-current-buffer nvemacs--buffer-name (nvemacs--search-text))))
+  (nvemacs--trim (with-current-buffer nvemacs--buffer-name (nvemacs--search-text))))
 
 (defconst nvemacs--styles-buffer "*nvEmacs styles*"
   "The buffer of the styles menu, \\<nvemacs-mode-map>\\[nvemacs-note-new-in-style].")
@@ -7930,7 +8114,7 @@ An unusable value gives 100, and says so unless QUIET."
 
 (defun nvemacs--history-key (query)
   "QUERY as compared for repeats: trimmed, spaces collapsed, folded."
-  (string-trim (replace-regexp-in-string "[ \t\n]+" " " (nvemacs--fold query))))
+  (nvemacs--trim (replace-regexp-in-string "[ \t\n]+" " " (nvemacs--fold query))))
 
 (defun nvemacs--history-read ()
   "Return the history's entries, oldest first, each an alist.
@@ -8023,7 +8207,7 @@ Extend the search in progress, end it, or start one."
       (when r
         (setq nvemacs--history-recall nil)
         (when (>= (car r) 0) (nvemacs--history-record (nth 1 r) 'new-search))))
-    (let ((q (string-trim (nvemacs--search-text)))
+    (let ((q (nvemacs--trim (nvemacs--search-text)))
           (now (nvemacs--history-now))
           (p nvemacs--history-pending))
       (cond
@@ -8356,15 +8540,28 @@ Type to filter them, RET runs one, d deletes one, and
     (format "%s malformed, %s missing a date"
             (nvemacs--group-digits (car c)) (nvemacs--group-digits (cdr c)))))
 
+(defun nvemacs--org-verbatim (s)
+  "Return S as Org =verbatim= text on one line, or nil if S is blank.
+Org reads no link inside verbatim text, not even a plain elisp: one, so
+text from a note cannot become a link on nvEmacs's own pages.  Newlines
+become spaces and each = a fullwidth one, which would otherwise end the
+verbatim early; the ends are trimmed, since verbatim cannot start or
+end with a space."
+  (let ((v (nvemacs--trim (string-replace "=" "\uFF1D" (string-replace "\n" " " s)))))
+    (unless (string-empty-p v) (concat "=" v "="))))
+
 (defun nvemacs--malformed-entry (path line detail)
-  "Return the report's line for note PATH, at LINE, with DETAIL."
-  (concat "- "
-          (if (string-match-p "[][\n]" path)
-              path
-            (format "[[file:%s%s][%s]]" path (if line (format "::%d" line) "") path))
-          (if line (format " (line %d)" line) "")
-          (if detail (format ": %s" (string-replace "\n" " " detail)) "")
-          "\n"))
+  "Return the report's line for note PATH, at LINE, with DETAIL.
+DETAIL, and a PATH that cannot sit in a file link, come from the note:
+they are written as verbatim text, so they never form a link."
+  (let ((detail (and detail (nvemacs--org-verbatim detail))))
+    (concat "- "
+            (if (string-match-p "[][\n]" path)
+                (nvemacs--org-verbatim path)
+              (format "[[file:%s%s][%s]]" path (if line (format "::%d" line) "") path))
+            (if line (format " (line %d)" line) "")
+            (if detail (format ": %s" detail) "")
+            "\n")))
 
 (defun nvemacs--malformed-text ()
   "Return the text of the report, from the index."
@@ -9056,7 +9253,7 @@ user had open stays, visiting NEW if there is one."
   "Return the path note OLD gets when renamed to NAME, or signal.
 A NAME with no extension keeps the note's.  Any other extension must be
 one of `nvemacs-import-extensions', or the note would drop out of search."
-  (let ((name (string-trim name)))
+  (let ((name (nvemacs--trim name)))
     (when (or (string-empty-p name) (string-prefix-p "." name) (string-search "/" name))
       (nvemacs--command-error
        'nvemacs-note-rename
@@ -9988,6 +10185,7 @@ With the mode variable `nvemacs-instrumentation' on, a start that builds
 the notelist is measured and logged (startup.jsonl)."
   (interactive)
   (nvemacs--require-sqlite)              ; before anything is created
+  (nvemacs--data-gitignore)              ; before any copy of a note
   (nvemacs--comments-restore)            ; before an index may be built
   (nvemacs--history-start-session)
   (nvemacs--directories-load)

@@ -21,6 +21,7 @@ nvEmacs by hand.
 - [[#install-nvemacs][Install nvEmacs]]
 - [[#start-it-for-the-first-time][Start it for the first time]]
 - [[#upgrade][Upgrade]]
+- [[#check-a-release][Check a release]]
 - [[#choose-your-directories][Choose your directories]]
 - [[#extra-steps-for-a-manual-installation][Extra steps for a manual installation]]
 - [[#when-nvemacs-is-loaded][When nvEmacs is loaded]]
@@ -75,7 +76,9 @@ Keep =:rev :newest=, because it is what makes upgrades work.  It
 installs the newest commit, and every commit in the repository is a
 release.  Without it, use-package installs the commit that last
 changed the version number and leaves it detached from the branch, so
-=M-x package-vc-upgrade= cannot move it forward.
+=M-x package-vc-upgrade= cannot move it forward.  To check each release
+before you install it, or to keep one release until you choose another,
+see [[#check-a-release][Check a release]].
 
 *** Emacs 29
 
@@ -149,6 +152,65 @@ cannot upgrade your copy.  You only need to fix this once:
 If you installed nvEmacs by hand, compile it again after each update.
 
 
+** Check a release
+:PROPERTIES:
+:CUSTOM_ID: check-a-release
+:END:
+
+Every commit in the nvEmacs repository is a release.  Starting with the
+release after 0.1.0, each release commit and its tag are signed with the
+author's SSH key, and GitHub marks them "Verified".  That mark is
+GitHub's own word, so you can also check a release on your computer,
+against the key below, with Git 2.34 or later.  Check before you
+upgrade: =package-vc-upgrade= compiles the new code, and compiling runs
+some of it.
+
+1. Save this line in a file of its own, for example
+   =~/.ssh/nvemacs_allowed_signers=.  Its fingerprint is
+   =SHA256:zCoscmMUrJZ2bey135Npldf/EsLRqVMhstflCv5so60=.
+
+   #+begin_example
+       nvEmacs namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA7wHeBE9TQp4LbadK/nBwZc1sV/BRguo147rgOVgbj4 nvEmacs release signing
+   #+end_example
+
+2. Fetch the newest release into your installed copy, without installing
+   it, and check its signature:
+
+   #+begin_example
+       cd ~/.emacs.d/elpa/nvemacs
+       git fetch --tags origin
+       git -c gpg.ssh.allowedSignersFile=$HOME/.ssh/nvemacs_allowed_signers verify-commit origin/main
+   #+end_example
+
+   It should print =Good "git" signature for nvEmacs= with the
+   fingerprint above.  If it prints anything else, such as "No
+   signature" or another key, don't upgrade, and report it.
+
+3. Upgrade as described in [[#upgrade][Upgrade]].
+
+*** Install one release only
+
+If you prefer to choose each release yourself, install one by its
+commit ID instead of =:rev :newest=.  Check the release's tag first, in
+a copy of the repository, and let Git give you the ID of the commit the
+tag signs:
+
+#+begin_example
+    git clone https://github.com/tcharlesyun/nvemacs nvemacs-check
+    cd nvemacs-check
+    git -c gpg.ssh.allowedSignersFile=$HOME/.ssh/nvemacs_allowed_signers verify-tag vX.Y.Z
+    git rev-parse "vX.Y.Z^{commit}"
+#+end_example
+
+Put the release you want in place of =vX.Y.Z=, as listed under Tags on
+GitHub.  If =verify-tag= says =Good "git" signature for nvEmacs=, put the
+40-character ID that =rev-parse= prints in your init file in place of
+=:newest=, in quotes: =:rev "ID"=.  That copy never changes.  To move
+to a later release, check its tag the same way, change the ID, type
+=M-x package-delete=, press =RET=, enter =nvemacs= and press =RET=
+again, and then restart Emacs.
+
+
 ** Choose your directories
 :PROPERTIES:
 :CUSTOM_ID: choose-your-directories
@@ -170,6 +232,10 @@ section "The data directory" in [[file:GUIDE.org][GUIDE.org]] for additional det
 None of these commands changes or moves the notes you already have.
 When you stop watching a directory, its notes no longer appear in
 nvEmacs, but the files stay where they are.
+
+nvEmacs opens the notes you select as Emacs opens any file, so watch
+only directories whose files you trust.  See section "Watch only files
+you trust" in [[file:GUIDE.org][GUIDE.org]].
 
 The home page lists your watched directories in alphabetical order,
 with the nvEmacs docs directory last.  It also marks the directory

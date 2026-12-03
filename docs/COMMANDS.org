@@ -133,7 +133,9 @@ title instead, change =nvemacs-searchbar-return-shows= (see
 Exiting does more than leave the window.  nvEmacs saves your changes
 to the notes it opened and closes them, stops watching your
 directories, and restores the windows you had before.  If you have
-nvEmacs open in several frames, it leaves only the current one.
+nvEmacs open in several frames, it leaves only the current one.  It says
+so, since the other frame may be hidden.  To exit nvEmacs in every frame
+at once, use =C-x k *nvEmacs*=.
 
 **** Editing on the Searchbar
 

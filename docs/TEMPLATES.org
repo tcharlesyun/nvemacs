@@ -52,9 +52,12 @@ Always work on copies of the templates.  If you change the files that
 come with nvEmacs, they could stop an upgrade from finishing, and you
 could lose your changes if you reinstall nvEmacs.
 
-1. Make a directory for your copies.  Put it outside your watched
-   directories, or use a hidden directory inside one, such as
-   =.templates/=.  Otherwise, your templates will be listed as notes.
+1. Make a directory for your copies.  We suggest
+   =~/.nvemacs/templates/=, which keeps them with anything else you make
+   for nvEmacs (see section "Your own files, git and backups" in
+   [[file:GUIDE.org][GUIDE.org]]).  Put it outside your watched directories, or use a hidden
+   directory inside one.  Otherwise, your templates will be listed as
+   notes.
 2. Find the templates that come with nvEmacs.  To see where they are,
    type =C-h v=, enter =nvemacs-template-directory= and press =RET=.  Do
    this before the last step, which changes the value you see there.
@@ -63,7 +66,7 @@ could lose your changes if you reinstall nvEmacs.
 4. Add your directory to your init file, and then restart Emacs:
 
    #+begin_example
-       (setq nvemacs-template-directory "~/notes/.templates/")
+       (setq nvemacs-template-directory "~/.nvemacs/templates/")
    #+end_example
 
 You only need to copy the kind of template you want to change, but the

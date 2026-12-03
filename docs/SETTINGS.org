@@ -138,7 +138,7 @@ normally cleared.  To keep the note and show its title instead:
 [[file:TEMPLATES.org][TEMPLATES.org]] explains how to set up this directory:
 
 #+begin_example
-    (setq nvemacs-template-directory "~/notes/.templates/")
+    (setq nvemacs-template-directory "~/.nvemacs/templates/")
 #+end_example
 
 *** Change something with a command

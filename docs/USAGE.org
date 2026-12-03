@@ -22,6 +22,10 @@ simple searches and adds one idea at a time, so you can stop when you
 have what you need.  To open this page from nvEmacs, use =M-x
 nvemacs-usage=.
 
+Searching reads your notes as plain text and never runs anything in
+them.  Selecting a note opens it in Emacs; see section "Watch only files
+you trust" in [[file:GUIDE.org][GUIDE.org]] for what that means.
+
 *Search*
 - [[#searches-at-a-glance][Searches at a glance]]
 - [[#simple-search][Simple search]]

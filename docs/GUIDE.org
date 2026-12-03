@@ -162,7 +162,8 @@ They are in a "Local Variables:" block or on a line with =-*-=.  In a
 preview, nvEmacs uses only the settings that Emacs knows are safe, so
 you don't have to answer any questions.  If there are others, Emacs
 asks about them in its usual way when you move the cursor into the
-note.
+note.  A preview opens the note as Emacs opens any file, so the section
+"Watch only files you trust" below applies to it.
 
 
 ** Find a note
@@ -584,6 +585,29 @@ replaces that directory.  A line at the top of each page explains
 this.  [[file:INSTALL.org][INSTALL.org]] explains how to change the directories that nvEmacs
 watches.
 
+*** Watch only files you trust
+
+Finding notes is safe: nvEmacs reads each note as plain text to index
+it, and never runs anything a note contains.  Viewing a note is
+different.  When you pause on a row or open a note, nvEmacs opens the
+file in Emacs, just as if you had opened it yourself, and Emacs acts on
+some of what a file asks for.  A line with =-*-= or a "Local
+Variables:" block can choose the mode Emacs uses, a =.dir-locals.el=
+file can do the same for a whole directory, and an Org file can ask for
+images or LaTeX previews when it opens.  Some modes hand the file to
+other programs, such as Ghostscript for =doc-view-mode=.  A preview
+holds back only the settings Emacs considers risky, as "Preview a note"
+explains, because the rest are part of what makes a note look and
+behave as it should.
+
+So keep in your watched directories only files you would be comfortable
+opening in Emacs.  If you share or sync a directory with other people,
+you trust what they put there as much as your own notes.  A file you are
+unsure of, such as one from a download or an unpacked archive, belongs
+outside your watched directories until you have looked at it.  This
+stays true if nvEmacs learns to read other kinds of files: anything it
+can search, it can also open.
+
 
 ** Where titles and dates come from
 :PROPERTIES:
@@ -708,6 +732,7 @@ nvEmacs uses the following directory layout:
         history.jsonl        search history
         session-times.eld    recent timings
         nvemacs-log/         measurement logs
+        .gitignore           keeps copies of your notes out of git
 #+end_example
 
 The data directory is set by =nvemacs-data-directory=.  It is normally
@@ -765,6 +790,41 @@ Each log file can grow to 10 KB.  The logs contain only counts and
 timings, never the text of your notes, your searches or your
 filenames.  To see the logs, use =M-x nvemacs-report-all=, and to turn
 them off, use =M-x nvemacs-instrumentation=.
+
+*** Your own files, git and backups
+:PROPERTIES:
+:CUSTOM_ID: your-own-files-git-and-backups
+:END:
+
+nvEmacs keeps files in two places, and they need different care.
+
+The first is a directory of your own for what you make for nvEmacs, such
+as your templates.  We suggest =~/.nvemacs/=, with your templates in
+=~/.nvemacs/templates/= (see [[file:TEMPLATES.org][TEMPLATES.org]]).  Like =~/.emacs.d/=, it is
+a dotfile directory: it holds no notes, so it is safe to keep in git
+and to copy to another computer.
+
+The second is the data directory, which nvEmacs looks after itself.  It
+holds a copy of every note, because the index contains their text and
+=pending/= and =discarded/= hold your edits, so it should be kept only
+where you would keep your notes.  If you keep =~/.emacs.d/= in git,
+nvEmacs has already taken care of this: its =.gitignore= leaves out
+everything in the data directory except =settings.eld= and =dates.eld=,
+the two files to keep.  nvEmacs writes the =.gitignore= only when it is
+missing, so if you want git to see everything, leave the file empty
+rather than deleting it.
+
+Two cases still need you:
+
+- *Files that git already tracks* stay tracked, because a =.gitignore=
+  applies only to new files.  If you committed the data directory
+  before, run =git rm -r --cached nvemacs= and then =git add nvemacs= in
+  =~/.emacs.d/=, and commit.  The older copies remain in the history of
+  the repository.
+- *Synced directories and backups,* such as Dropbox, iCloud and Time
+  Machine, don't read =.gitignore=.  If =~/.emacs.d/= is synced, or
+  backed up to a disk that isn't encrypted, set =nvemacs-data-directory=
+  to a directory that isn't.
 
 *** Your init file
 
