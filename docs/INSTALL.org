@@ -157,9 +157,9 @@ If you installed nvEmacs by hand, compile it again after each update.
 :CUSTOM_ID: check-a-release
 :END:
 
-Every commit in the nvEmacs repository is a release.  Starting with the
-release after 0.1.0, each release commit and its tag are signed with the
-author's SSH key, and GitHub marks them "Verified".  That mark is
+Every commit in the nvEmacs repository is a release.  Starting with
+0.1.1, each release commit and its tag are signed with the author's SSH
+key, and GitHub can mark them "Verified".  That mark is
 GitHub's own word, so you can also check a release on your computer,
 against the key below, with Git 2.34 or later.  Check before you
 upgrade: =package-vc-upgrade= compiles the new code, and compiling runs

@@ -111,13 +111,16 @@ To see which version you are running, type =M-x nvemacs-version=.
 :CUSTOM_ID: signed-releases
 :END:
 
-Starting with the release after 0.1.0, every release commit and its tag
-are signed with the author's SSH key, so GitHub shows them as
-"Verified".  The earlier commits were made before releases were signed,
-and GitHub shows them as "Unverified".  That means only that they have
-no signature to check, not that anything in them changed.  To check a
-release on your own computer before you upgrade, see section "Check a
-release" in [[file:docs/INSTALL.org][INSTALL.org]].
+Releases are signed.  Starting with 0.1.1, every release commit and
+its tag carry the author's SSH signature, and anyone can check that a
+release came from the author and wasn't changed after it was signed.
+To check a release on your own computer before you upgrade, see section
+"Check a release" in [[file:docs/INSTALL.org][INSTALL.org]], which gives the public key and its
+fingerprint.
+
+Commits from before 0.1.1 have no signature, so GitHub shows them as
+"Unverified".  That means only that there is nothing to check, not that
+anything in them changed.
 
 ** License
 :PROPERTIES:
