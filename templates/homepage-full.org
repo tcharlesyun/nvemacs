@@ -54,6 +54,7 @@
 - [[file:{docs-templates}][TEMPLATES.org]]: changing this page and new notes
 - [[file:{docs-performance}][PERFORMANCE.org]]: how nvEmacs handles large collections
 - [[file:{docs-encryption}][ENCRYPTION.org]]: why nvEmacs doesn't read encrypted files
+- [[file:{docs-motivation}][MOTIVATION.org]]: why nvEmacs exists and what it set out to do
 - [[file:{docs-acknowledgements}][ACKNOWLEDGEMENTS.org]]: the projects that inspired nvEmacs
 - [[file:{docs-llm}][LLM.org]]: how nvEmacs was made
 

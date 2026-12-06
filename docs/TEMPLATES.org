@@ -3,6 +3,7 @@
 #+Author:   T. Charles Yun
 #+Created:  2026-11-30-14:47:58
 #+Date:     [2026-11-30 Mon 14:47]
+#+filetags: :documentation:
 #+STARTUP:  hidestars
 #+STARTUP:  showall
 #+STARTUP:  hidedrawers
@@ -239,6 +240,7 @@ which are slightly different: see [[#style-placeholders][Style placeholders]].  
 | ={docs-guide}=            | the path of =docs/GUIDE.org=, where nvEmacs is installed                   |
 | ={docs-install}=          | the path of =docs/INSTALL.org=, where nvEmacs is installed                 |
 | ={docs-llm}=              | the path of =docs/LLM.org=, where nvEmacs is installed                     |
+| ={docs-motivation}=       | the path of =docs/MOTIVATION.org=, where nvEmacs is installed              |
 | ={docs-performance}=      | the path of =docs/PERFORMANCE.org=, where nvEmacs is installed             |
 | ={docs-readme}=           | the path of =README.org=, where nvEmacs is installed                       |
 | ={docs-settings}=         | the path of =docs/SETTINGS.org=, where nvEmacs is installed                |

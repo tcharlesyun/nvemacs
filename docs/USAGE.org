@@ -3,6 +3,7 @@
 #+Author:   T. Charles Yun
 #+Created:  2026-11-27-09:28:15
 #+Date:     [2026-11-27 Fri 09:28]
+#+filetags: :documentation:
 #+STARTUP:  hidestars
 #+STARTUP:  showall
 #+STARTUP:  hidedrawers
@@ -58,6 +59,8 @@ you trust" in [[file:GUIDE.org][GUIDE.org]] for what that means.
 | =whale -ishmael=            | with "whale" but not "ishmael"                             |
 | =(whale OR shark)=          | with "whale", "shark" or both                              |
 | =tag:work=                  | with a tag that starts with "work"                         |
+| =ftag:work=                 | with a file tag that starts with "work"                    |
+| =stag:work=                 | with a tag on a heading that starts with "work"            |
 | =dir:work=                  | in a directory whose name starts with "work", or inside it |
 | =created:2026-11=           | created in November 2026                                   |
 | =created:-30d=              | created in the last 30 days                                |
@@ -294,6 +297,8 @@ want to find, with no space between them.
 | Prefix    | What it searches                                       | Learn more      |
 |-----------+--------------------------------------------------------+-----------------|
 | =tag:=      | The start of a tag                                     | below           |
+| =ftag:=     | The start of a file tag                                | below           |
+| =stag:=     | The start of a tag on a heading, in Org notes          | below           |
 | =dir:=      | A directory, and every directory inside it             | Directories     |
 | =created:=  | The note's Created date                                | Dates           |
 | =date:=     | The same as =created:=                                   | Dates           |
@@ -317,6 +322,20 @@ front to leave notes out.
 #+end_example
 
 A minus sign works in the same way with every prefix.
+
+A note can have two kinds of tag.  File tags belong to the whole note,
+and section tags belong to one heading.  =tag:= finds both, =ftag:=
+finds only file tags and =stag:= finds only section tags:
+
+#+begin_example
+    ftag:work             notes with a file tag starting with "work"
+    stag:work             notes with a heading tag starting with "work"
+    tag:work -stag:work   notes tagged "work" only as a whole
+#+end_example
+
+For now, only Org notes have section tags, so =stag:= finds only Org
+notes, and the echo area reminds you of this when you use it.  These
+prefixes take a minus sign and groups in the same way as =tag:=.
 
 *** Groups after a prefix
 

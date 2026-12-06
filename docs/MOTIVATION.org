@@ -1,0 +1,94 @@
+#+emacs:    <!-- ; -*-Org-*- -->
+#+Title:    nvEmacs Motivation
+#+Author:   T. Charles Yun
+#+Created:  2026-12-04-00:57:29
+#+Date:     [2026-12-04 Fri 00:57]
+#+filetags: :documentation:
+#+STARTUP:  hidestars
+#+STARTUP:  showall
+#+STARTUP:  hidedrawers
+#+STARTUP:  oddeven
+#+OPTIONS:  padline:no
+
+
+* Motivation (or why another tool)
+
+I started experimenting with Emacs a bit before I discovered
+Notational Velocity.  I was fully committed to owning my documents and
+living with text, but Emacs was a slow burn.  Notational Velocity was
+a thoughtful app that was elegant, useful and powerful.  It allowed me
+to quickly search multiple files and find what I needed.  Over time,
+Emacs (and Org mode) won me over.  But I still missed Notational
+Velocity's ability to quickly find things.
+
+The way that I use Emacs/Org mode is primarily as a note-taking tool
+or second brain.  I have a huge collection of Org files spanning many
+years spread across multiple projects/directories.  Some of the files
+are short reminders.  Others are full papers that turn into PDFs.
+Notational Velocity is really good at finding things, but the search
+starts to break down as your archive grows and broadens.
+
+My goal for nvEmacs was to create a tool that allowed me to find
+notes quickly using a variety of approaches.
+
+- String matching :: Type some words and see what you get back.  It
+  also should support Boolean searches and non-English languages (in
+  my case, Korean/hangul and hanja characters).  This is full text
+  search.
+
+- Structured search :: Take advantage of Org's (and Markdown's)
+  structured format, so be able to find property and option key/value
+  pairs, section titles, etc.
+
+- Tags :: Be able to search for Org tags in the file as well as
+  generate a file-level tag to make searching more straightforward in
+  nvEmacs.
+
+- Directory search :: I generally keep my Org files in a few different
+  directories (home, work, books, recipes, etc.).  I wanted to be able
+  to search based on location.
+
+- Speed :: The best thing about Notational Velocity was the effortless
+  speed.  You could find and create quickly enough that the tool
+  seemed to disappear.
+
+- Leverage Emacs :: One shortcoming of Notational Velocity was that
+  the notes were effectively stuck as lightweight text files.  nvEmacs
+  opens notes in a buffer where they are able to take advantage of
+  Emacs.  So Org files are Org files, Markdown files get markdown-mode
+  highlighting, etc.
+
+I am using nvEmacs daily now.  It allows me to (re)discover, edit and
+create notes quickly.
+
+* Why not use X
+
+I realize that there are a variety of different tools out there that
+do similar things.  I encourage you (and have been encouraged) to try
+them out.  For my workflow, the Notational Velocity style of quick
+searching (with a few additions) and creation is useful.  If this
+matches your workflow, I hope nvEmacs is something that you can use.
+
+** org-ql
+
+org-ql is great, but my understanding is that it does not use an
+index; nvEmacs's SQLite database makes searching large archives (see
+[[file:PERFORMANCE.org][PERFORMANCE.org]]) quite fast.  The way org-ql returns full text search
+is not the way my workflow expects.  org-ql does not search non-Org
+documents.
+
+org-ql does have much better handling of Org structure (TODO states,
+dates, properties) and presentation of results.  It would be
+interesting to see how to work with org-ql in the future.
+
+** vulpea
+
+Vulpea does not search body text, so this is fundamentally not the
+tool for my workflow.  But it is similar in that it is built on top
+of SQLite.  Vulpea is also Org-centric, not supporting plain text
+or Markdown.
+
+One of the interesting features is tracking backlinks; I do not really
+use links much in my personal Org files, but it is something that I
+have thought I should start.
+

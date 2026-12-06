@@ -4,7 +4,7 @@
 
 ;; Author: T. Charles Yun
 ;; Assisted-by: LLM/Claude Code (2026)
-;; Version: 0.1.3
+;; Version: 0.1.4
 ;; Package-Requires: ((emacs "29.1"))
 ;; Keywords: convenience, text, notes, Notational Velocity
 ;; URL: https://github.com/tcharlesyun/nvemacs
@@ -2860,7 +2860,7 @@ where it is not, the mark turns back into the word."
   (string-replace nvemacs--and-mark "and" (string-replace nvemacs--or-mark "or" text)))
 
 (defconst nvemacs--group-prefixes
-  '("tag" "key" "meta" "dir" "section" "created" "date" "added" "modified")
+  '("tag" "ftag" "stag" "key" "meta" "dir" "section" "created" "date" "added" "modified")
   "The search prefixes that take a group, as in meta:(blue whale).
 A group is about one item of its prefix: one value, one tag, one key
 name, one heading, or the note's directory or date.")
@@ -3128,17 +3128,19 @@ number with no unit takes A's precision: years, months or days."
 (defun nvemacs--query-item (kind v)
   "Return the filter for prefix KIND and value V, or nil while V is empty.
 A tag is a string.  Any other filter is (KIND TEXT A B): TEXT as typed;
-A and B the value or the two ends of a date range.  (bad TEXT) is a
-date that cannot be read.  A section is (section TEXT NODE), NODE a word
-or a group of words that must all be in one heading."
+A and B the value or the two ends of a date range.  A file or section
+tag, (ftag TEXT TAG) or (stag TEXT TAG), has TAG as a tag is.  (bad TEXT)
+is a date that cannot be read.  A section is (section TEXT NODE), NODE a
+word or a group of words that must all be in one heading."
   (let ((text (format "%s:%s" kind v)))
     (pcase kind
-      ('tag
+      ((or 'tag 'ftag 'stag)
        ;; Not `nvemacs--tag-normalize': a trailing `_' being typed
        ;; (`tag:alpha_') must narrow the notelist, not be trimmed.
        (let ((tg (replace-regexp-in-string
                   "\\`_+" "" (nvemacs--underscore v nvemacs--tag-chars))))
-         (when (string-match-p "[^_]" tg) (nvemacs--fold tg))))
+         (when (string-match-p "[^_]" tg)
+           (if (eq kind 'tag) (nvemacs--fold tg) (list kind text (nvemacs--fold tg))))))
       ((or 'key 'meta 'dir) (unless (string-empty-p v) (list kind text v)))
       ('section (unless (string-empty-p v) (list kind text (list 'word v nil))))
       (_ (unless (string-empty-p v)
@@ -3152,8 +3154,10 @@ or a group of words that must all be in one heading."
 :rejected  nil, or why it cannot run: `mixed' (OR and AND in one group)
            or `unclear' (a minus before an AND group, -(a b))
 :warning   nil, or why it runs with a warning: `negative-or' (a minus
-           inside OR, which matches almost every note) or `and-word'
-           (AND typed in a group, searched as the word)
+           inside OR, which matches almost every note), `and-word'
+           (AND typed in a group, searched as the word), `tag-and' or
+           `key-and' (an AND group after the prefix), or `stag-org'
+           (section tags, which only Org notes have)
 :bare      the first token still being typed, a prefix with no value
            (tag:, -dir:) or a lone `-': skipped by the search, refused
            by Return")
@@ -3164,7 +3168,7 @@ or a group of words that must all be in one heading."
 `nvemacs--query-item') and (not NODE) leaves either out.  nil is a
 token still being typed: a bare prefix or a lone `-'."
   (let ((tok (car tk)) (at (cdr tk)))
-    (if (and (string-match "\\`\\(-?\\)\\(tag\\|key\\|meta\\|dir\\|section\\|created\\|date\\|added\\|modified\\):\\(.*\\)\\'" tok)
+    (if (and (string-match "\\`\\(-?\\)\\(tag\\|ftag\\|stag\\|key\\|meta\\|dir\\|section\\|created\\|date\\|added\\|modified\\):\\(.*\\)\\'" tok)
              (or (null at) (>= at (1+ (match-end 2)))))
         (let* ((neg (equal (match-string 1 tok) "-"))
                (name (match-string 2 tok))
@@ -3212,10 +3216,11 @@ TEXT is the group as it could be typed.  A tag word is normalized as
     (pcase kind
       ('section (list 'section text node))
       ((or 'key 'meta) (list 'pgroup text kind node))
-      ('tag (let ((n (nvemacs--node-map-words
-                      node (lambda (w) (let ((v (nvemacs--query-item 'tag w)))
-                                         (and v (list 'word v nil)))))))
-              (and n (list 'pgroup text 'tag n))))
+      ((or 'tag 'ftag 'stag)
+       (let ((n (nvemacs--node-map-words
+                 node (lambda (w) (let ((v (nvemacs--query-item 'tag w)))
+                                    (and v (list 'word v nil)))))))
+         (and n (list 'pgroup text kind n))))
       (_ (let ((n (nvemacs--node-map-words
                    node (lambda (w)
                           (let ((it (nvemacs--query-item kind w)))
@@ -3292,8 +3297,8 @@ in `nvemacs--query-syntax'."
                         (item (nvemacs--prefix-group-item name node)))
                    ;; tag: and key: match the start of a name, so all the
                    ;; words in one name seldom match: it runs, and says so.
-                   (when (and (eq (car node) 'and) (member name '("tag" "key")))
-                     (note :warning (if (equal name "tag") 'tag-and 'key-and)))
+                   (when (and (eq (car node) 'and) (member name '("tag" "ftag" "stag" "key")))
+                     (note :warning (if (equal name "key") 'key-and 'tag-and)))
                    (when item
                      (let ((f (list 'filter item)))
                        (if neg (list 'not f) f))))))))))
@@ -3336,6 +3341,13 @@ the same kind merges into it, and a double minus cancels."
              (cl-some #'nvemacs--node-warn-negative (cdr node))))
     ('and (cl-some #'nvemacs--node-warn-negative (cdr node)))))
 
+(defun nvemacs--node-section-tag-p (node)
+  "Non-nil if NODE searches section tags, as stag: does."
+  (pcase node
+    (`(filter ,item) (or (eq (car-safe item) 'stag)
+                         (and (eq (car-safe item) 'pgroup) (eq (nth 2 item) 'stag))))
+    (`(,(or 'and 'or 'not) . ,kids) (cl-some #'nvemacs--node-section-tag-p kids))))
+
 (defun nvemacs--node-has-word-p (node)
   "Non-nil if NODE can match by a word, not only by filters or a minus."
   (pcase (car node)
@@ -3361,11 +3373,12 @@ the same kind merges into it, and a double minus cancels."
 (defun nvemacs--parse-query (query)
   "Split QUERY into (TERMS INCLUDE EXCLUDE).
 TERMS are the text terms, a quoted phrase being one term.  INCLUDE and
-EXCLUDE are the filters of the prefixes `tag:', `key:', `meta:', `dir:',
-`created:' (or `date:'), `added:' and `modified:', and of the same with `-' (see
-`nvemacs--query-item').  EXCLUDE also holds negated words, (word TEXT
-WORD).  A bare prefix or a lone `-' is ignored while it is being typed.
-Any other colon, and anything quoted, is plain text.
+EXCLUDE are the filters of the prefixes `tag:', `ftag:', `stag:', `key:',
+`meta:', `dir:', `created:' (or `date:'), `added:' and `modified:', and
+of the same with `-' (see `nvemacs--query-item').  EXCLUDE also holds
+negated words, (word TEXT WORD).  A bare prefix or a lone `-' is
+ignored while it is being typed.  Any other colon, and anything quoted,
+is plain text.
 
 A group that is still a group after simplifying, such as (a OR b), is
 a node (see `nvemacs--token-node').  With a word to find anywhere in the
@@ -3391,6 +3404,10 @@ groups, and `nvemacs--query-bad' the first date that cannot be read."
     (when (and (null (plist-get nvemacs--query-syntax :warning))
                (cl-some #'nvemacs--node-warn-negative groups))
       (setq nvemacs--query-syntax (plist-put nvemacs--query-syntax :warning 'negative-or)))
+    ;; Only Org notes have section tags, so stag: says so.
+    (when (and (null (plist-get nvemacs--query-syntax :warning))
+               (nvemacs--node-section-tag-p tree))
+      (setq nvemacs--query-syntax (plist-put nvemacs--query-syntax :warning 'stag-org)))
     (setq groups (nreverse groups) terms (nreverse terms))
     (if (or terms (cl-some #'nvemacs--node-has-word-p groups))
         (list (append terms groups) (nreverse inc) (nreverse exc))
@@ -3501,6 +3518,9 @@ with it.  Words and text are folded, so `instr' is an exact match."
     (`(word ,w . ,_)
      (pcase kind
        ('tag (cons "substr(folded, 1, ?) = ?" (list (length w) w)))
+       ((or 'ftag 'stag)
+        (cons "(substr(folded, 1, ?) = ? AND kind = ?)"
+              (list (length w) w (if (eq kind 'ftag) "file" "section"))))
        ;; The highest character ends every name starting with W.
        ('key (cons "(fkey >= ? AND fkey <= ?)" (list w (concat w (string #x10FFFF)))))
        (_ (cons "instr(folded, ?) > 0" (list w)))))
@@ -3519,12 +3539,16 @@ with it.  Words and text are folded, so `instr' is an exact match."
      ;; The highest character ends every name starting with V.
      `("fields" "fkey" "fkey >= ? AND fkey <= ?" ,v ,(concat v (string #x10FFFF))))
     (`(meta ,_ ,v) `("fields" "folded" "instr(folded, ?) > 0" ,v))
+    (`(,(and kind (or 'ftag 'stag)) ,_ ,v)
+     (let ((c (nvemacs--row-node-sql kind (list 'word v nil))))
+       `("tags" "folded, kind" ,(car c) ,@(cdr c))))
     (`(section ,_ ,node)
      (let ((c (nvemacs--row-node-sql 'section node)))
        `("sections" "folded" ,(car c) ,@(cdr c))))
     (`(pgroup ,_ ,kind ,node)
      (let ((c (nvemacs--row-node-sql kind node)))
-       `(,(if (eq kind 'tag) "tags" "fields") ,(if (eq kind 'key) "fkey" "folded")
+       `(,(if (memq kind '(tag ftag stag)) "tags" "fields")
+         ,(pcase kind ('key "fkey") ((or 'ftag 'stag) "folded, kind") (_ "folded"))
          ,(car c) ,@(cdr c))))
     (`(,kind ,_ ,lo ,hi)
      (let ((mlo (if lo (nvemacs--date-moment (cons lo nil)) nvemacs--date-min))
@@ -3770,8 +3794,8 @@ restores the search you typed."
   ;; Searchbar: movement and basic query edits only.  Other editing
   ;; commands are refused, remapped by command so every key bound to them
   ;; is covered.  Result rows are read-only text anyway.
-  "<remap> <delete-char>" #'nvemacs--refuse
-  "<remap> <delete-forward-char>" #'nvemacs--refuse
+  "<remap> <delete-char>" #'nvemacs-searchbar-delete-forward
+  "<remap> <delete-forward-char>" #'nvemacs-searchbar-delete-forward
   "<remap> <kill-line>" #'nvemacs--refuse
   "<remap> <kill-region>" #'nvemacs--refuse
   "<remap> <kill-word>" #'nvemacs--refuse
@@ -3823,7 +3847,16 @@ apart.  That is compared in pixels, since rows with Hangul are taller."
   (message "%s" (nvemacs--command-text
                  (or this-original-command this-command "This command")
                  "does not work on the searchbar"
-                 "Type, or use DEL, M-DEL, C-y or C-c C-c, to edit the search")))
+                 "Type, or use DEL, C-d, M-DEL, C-y or C-c C-c, to edit the search")))
+
+(defun nvemacs-searchbar-delete-forward (n)
+  "Delete N characters after point on the searchbar, as `delete-char' does.
+It stops at the end of the search, so it never reaches the rows.  On a
+row, `nvemacs--pre-command' first moves point to the end of the search;
+on a shown title, it brings back the typed search instead, as DEL does."
+  (interactive "p")
+  (when (and (> n 0) (nvemacs--in-query-p))
+    (delete-region (point) (min (+ (point) n) (line-end-position)))))
 
 (define-derived-mode nvemacs-mode fundamental-mode "nvEmacs"
   "Notational Velocity style search over watched notes.
@@ -3849,6 +3882,7 @@ apart.  That is compared in pixels, since rows with Hangul are taller."
   (add-hook 'post-command-hook #'nvemacs--post-command nil t)
   (add-hook 'kill-buffer-hook #'nvemacs--search-killed nil t)
   (add-hook 'window-selection-change-functions #'nvemacs--selection-changed nil t)
+  (add-hook 'window-buffer-change-functions #'nvemacs--notelist-shown nil t)
   (require 'hl-line)
   (setq-local hl-line-range-function #'nvemacs--highlight-range)
   (hl-line-mode 1))
@@ -3873,7 +3907,8 @@ apart.  That is compared in pixels, since rows with Hangul are taller."
 (defvar nvemacs--rest)                  ; defined with the notelist columns
 
 (defconst nvemacs--typing-commands
-  '(self-insert-command yank delete-backward-char backward-kill-word org-self-insert-command)
+  '(self-insert-command yank delete-backward-char backward-kill-word org-self-insert-command
+    nvemacs-searchbar-delete-forward)
   "Commands that edit the searchbar from anywhere in the notelist.")
 
 (defun nvemacs--selection ()
@@ -4067,13 +4102,53 @@ This is a buffer-local `window-selection-change-functions' of
 to the notelist from another window (a note, F8, a click) rescans the
 directories at the next idle moment: another program may have rewritten a
 note in place while Emacs kept focus, which no directory event reports.  A
-trip to the minibuffer does not count."
+trip to the minibuffer does not count.  Coming back also checks that the
+frame still has its notecontent (see `nvemacs--repair-notecontent')."
   (if (eq win (selected-window))
-      (when nvemacs--away
-        (setq nvemacs--away nil)
-        (nvemacs--sync-soon 0))
+      (progn
+        (nvemacs--repair-soon (window-frame win))
+        (when nvemacs--away
+          (setq nvemacs--away nil)
+          (nvemacs--sync-soon 0)))
     (unless (minibufferp (window-buffer (selected-window)))
       (setq nvemacs--away t))))
+
+(defun nvemacs--notelist-shown (win)
+  "Check the notecontent when the notelist comes back into WIN.
+This is a buffer-local `window-buffer-change-functions' of *nvEmacs*:
+switching to *nvEmacs* in the selected window selects no other window,
+so `nvemacs--selection-changed' does not run."
+  (when (eq win (frame-selected-window (window-frame win)))
+    (nvemacs--repair-soon (window-frame win))))
+
+(defun nvemacs--repair-soon (frame)
+  "Run `nvemacs--repair-notecontent' on FRAME once the current change ends.
+Window change hooks run during redisplay, where rearranging the windows
+again is unsafe."
+  (run-at-time 0 nil #'nvemacs--repair-notecontent frame))
+
+(defvar nvemacs-return-layout)         ; defined with the other return options
+
+(defun nvemacs--repair-notecontent (frame)
+  "Rebuild FRAME's arrangement if no window is its notecontent any more.
+nvEmacs knows the notecontent only by a window parameter, which
+`window-state-put' (tab-bar, desktop) drops and a deleted window takes
+with it.  Without it nothing previews and notes take the whole frame.
+Only a frame of exactly two windows, one the notelist, is rebuilt, and
+only with `nvemacs-return-layout' set to `rebuild': any other layout is
+the user's, for `nvemacs-searchbar-return' to decide."
+  (when (and (frame-live-p frame)
+             (eq nvemacs-return-layout 'rebuild)
+             (frame-parameter frame 'nvemacs-active)
+             (not (frame-parameter frame 'nvemacs-l1))
+             (get-buffer nvemacs--buffer-name)
+             (nvemacs--list-window frame)
+             (not (nvemacs--note-window frame))
+             (not (eq (nvemacs--arrangement frame) 'list))
+             (= (length (window-list frame 'nomini)) 2))
+    (with-selected-frame frame
+      (nvemacs--apply-layout frame)
+      (with-current-buffer nvemacs--buffer-name (nvemacs--schedule-preview)))))
 
 (defun nvemacs--query ()
   "Current query text."
@@ -4131,9 +4206,9 @@ line."
 Run before each command.  If a query-editing command runs while point
 is on the result rows, move point to the end of the query.  While a
 selected title is shown, typing or yanking replaces it (a new search);
-DEL and M-DEL restore the typed search and do nothing else.  With the
-view scrolled away from the selection, a keyboard move first returns to
-it (see `nvemacs--view-return')."
+DEL, M-DEL and forward delete restore the typed search and do
+nothing else.  With the view scrolled away from the selection, a
+keyboard move first returns to it (see `nvemacs--view-return')."
   (setq nvemacs--command-here t)
   (when nvemacs--view-free
     (cond ((memq this-command nvemacs--typing-commands)
@@ -4145,7 +4220,8 @@ it (see `nvemacs--view-return')."
       (goto-char nvemacs--query-start)
       (end-of-line))
     (when nvemacs--selected-title
-      (if (memq this-command '(delete-backward-char backward-kill-word))
+      (if (memq this-command '(delete-backward-char backward-kill-word
+                                nvemacs-searchbar-delete-forward))
           (progn (nvemacs--restore-typed)
                  (goto-char nvemacs--query-start) (end-of-line)
                  (setq this-command #'ignore))
@@ -5071,9 +5147,10 @@ KIND is a `nvemacs--query-syntax' value, `empty' or `no-note'.  The
 messages do not quote the search, which can be longer than the echo
 area; they state the rule, and every one points to USAGE.org, where
 `nvemacs-usage' then opens."
-  (setq nvemacs--usage-section (if (memq kind '(prefix-group tag-and key-and))
-                                    "Groups after a prefix"
-                                  "Boolean search"))
+  (setq nvemacs--usage-section (pcase kind
+                                  ((or 'prefix-group 'tag-and 'key-and) "Groups after a prefix")
+                                  ('stag-org "Tags")
+                                  (_ "Boolean search")))
   (let ((message-log-max nil))         ; the echo area only
     (message "%s"
              (pcase kind
@@ -5083,6 +5160,8 @@ area; they state the rule, and every one points to USAGE.org, where
                 "tag:(a b) finds one tag that starts with every word, so it seldom matches.  For both tags use tag:a tag:b, for either tag:(a OR b).  See \"Groups after a prefix\" in USAGE.org (M-x nvemacs-usage).")
                ('key-and
                 "key:(a b) finds one key whose name starts with every word, so it seldom matches.  For both keys use key:a key:b, for either key:(a OR b).  See \"Groups after a prefix\" in USAGE.org (M-x nvemacs-usage).")
+               ('stag-org
+                "stag: finds tags on headings, which only Org notes have for now.  tag: finds file and section tags.  See \"Tags\" in USAGE.org (M-x nvemacs-usage).")
                ((or 'mixed 'unclear)
                 (format "OR and AND in one group need explicit groups, as in (a (b OR c) -d).  %s."
                         nvemacs--usage-pointer))
@@ -5101,7 +5180,7 @@ area; they state the rule, and every one points to USAGE.org, where
                         nvemacs--usage-pointer))))))
 
 (defconst nvemacs--prefix-examples
-  '(("tag" . "tag:work") ("key" . "key:title") ("meta" . "meta:author") ("section" . "section:insert")
+  '(("tag" . "tag:work") ("ftag" . "ftag:work") ("stag" . "stag:work") ("key" . "key:title") ("meta" . "meta:author") ("section" . "section:insert")
     ("dir" . "dir:work") ("created" . "created:2026-11") ("date" . "date:2026-11")
     ("added" . "added:2026-11") ("modified" . "modified:2026-11"))
   "A value for each search prefix, for the message of a bare one.")
@@ -5957,7 +6036,10 @@ The search history sees the deleted text as a search cleared."
 (defcustom nvemacs-return-layout 'rebuild
   "What `nvemacs-searchbar-return' does after the frame is rearranged.
 `rebuild' restores the nvEmacs arrangement of windows; `respect' leaves
-your windows as they are and only shows the notelist."
+your windows as they are and only shows the notelist.
+With `rebuild', coming back to the notelist any other way also restores
+the notecontent when the frame still has two windows but neither is the
+notecontent (see `nvemacs--repair-notecontent')."
   :type '(choice (const rebuild) (const respect))
   :package-version '(nvemacs . "0.0.2"))
 
@@ -5974,7 +6056,10 @@ the search you typed."
   :type '(choice (const typed) (const typed-or-title) (const title))
   :package-version '(nvemacs . "0.0.4"))
 
-(defconst nvemacs--placeholder-name "*nvEmacs: no note*")
+(defconst nvemacs--placeholder-name " *nvEmacs: no note*"
+  "The \"No note selected\" buffer.
+The leading space keeps it out of the buffer list and buffer completion:
+it is nvEmacs's own display, never a buffer to switch to.")
 (defconst nvemacs--homepage-name "*nvEmacs home*")
 (defconst nvemacs--history-name "*nvEmacs history*" "The search history view.")
 (defconst nvemacs--history-entry-name "*nvEmacs history entry*"
@@ -6270,7 +6355,8 @@ Hidden means shown in no window (previewing ten notes must not leave
 ten buffers open).  Buffers the user had open before are never
 killed.  A note edited since it was opened stays until nvEmacs exits,
 so its undo survives moving between notes; a new note back as it
-started goes (it is not kept)."
+started goes (it is not kept).  The home page goes too once it is
+over and hidden: showing it again builds it afresh."
   (let ((nvemacs--sweeping t))
     (dolist (b (buffer-list))
       ;; Section highlights last while the note is shown.
@@ -6281,7 +6367,13 @@ started goes (it is not kept)."
                  (not (get-buffer-window b t))
                  (or (not (buffer-local-value 'nvemacs--edited b))
                      (with-current-buffer b (nvemacs--untouched-p))))
-        (kill-buffer b)))))
+        (kill-buffer b)))
+    ;; While the page is up in a frame with no room for it, it is kept.
+    (let ((home (get-buffer nvemacs--homepage-name)))
+      (when (and home (not (get-buffer-window home t))
+                 (not (cl-some (lambda (f) (frame-parameter f 'nvemacs-homepage-up))
+                               (frame-list))))
+        (kill-buffer home)))))
 
 (defun nvemacs--fparam (p &optional frame)
   "Return frame parameter P of FRAME, by default the selected frame."
@@ -6854,7 +6946,7 @@ notes open read-only and no note is created, moved or renamed there."
 
 (defconst nvemacs--manual-pages
   '("acknowledgements" "commands" "encryption" "guide" "install" "llm"
-    "performance" "settings" "templates" "usage")
+    "motivation" "performance" "settings" "templates" "usage")
   "The pages of the manual in docs/, named as their placeholders name them.
 Each is the file docs/NAME.org, in capitals.")
 

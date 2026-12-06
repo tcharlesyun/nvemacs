@@ -3,6 +3,7 @@
 #+Author:   T. Charles Yun
 #+Created:  2026-11-28-23:52:23
 #+Date:     [2026-11-28 Sat 23:52]
+#+filetags: :documentation:
 #+STARTUP:  hidestars
 #+STARTUP:  showall
 #+STARTUP:  hidedrawers
@@ -182,9 +183,11 @@ search in Korean, Chinese and Japanese, even for a single character.
 
 You can also search by tag.  Type =tag:work= to find notes with a tag
 that starts with "work", or =-tag:old= to leave out notes with a tag
-that starts with "old".  You can combine these with each other and
-with ordinary words.  [[file:USAGE.org][USAGE.org]] explains these and the other ways to
-search, including directories and dates.
+that starts with "old".  To search only the tags of the whole note, or
+only the tags on Org headings, use =ftag:= or =stag:= instead.  You can
+combine these with each other and with ordinary words.
+[[file:USAGE.org][USAGE.org]] explains these and the other ways to search, including
+directories and dates.
 
 *** Which notes come first
 

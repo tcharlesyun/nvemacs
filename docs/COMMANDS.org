@@ -3,6 +3,7 @@
 #+Author:   T. Charles Yun
 #+Created:  2026-11-27-09:28:15
 #+Date:     [2026-11-27 Fri 09:28]
+#+filetags: :documentation:
 #+STARTUP:  hidestars
 #+STARTUP:  showall
 #+STARTUP:  hidedrawers
@@ -139,16 +140,17 @@ at once, use =C-x k *nvEmacs*=.
 
 **** Editing on the Searchbar
 
-You can type, delete with =DEL= and =M-DEL=, and paste with =C-y=.  To move
-around, use =C-a=, =C-e=, =C-f=, =C-b=, =M-f=, =M-b= or the arrow keys.  Other
-editing commands show a message and change nothing.  These include
-=C-d=, =C-k=, =C-w=, =M-d=, =C-t=, undo and the commands that change case.  You
-can't edit the rows in the Notelist: open a note to edit its text.
+You can type, delete with =DEL= and =M-DEL=, delete forward with =C-d= or
+the Delete key, and paste with =C-y=.  To move around, use =C-a=, =C-e=,
+=C-f=, =C-b=, =M-f=, =M-b= or the arrow keys.  Other editing commands show
+a message and change nothing.  These include =C-k=, =C-w=, =M-d=, =C-t=,
+undo and the commands that change case.  You can't edit the rows in the
+Notelist: open a note to edit its text.
 
 When you select a note, its title replaces your search on the
 Searchbar.  In a long title, that is the part shown in bold in the
 Notelist.  You can start typing to begin a new search.  To bring your
-earlier search back, press =DEL= or move back to the Searchbar.
+earlier search back, press =DEL= or =C-d=, or move back to the Searchbar.
 
 *** Create notes
 :PROPERTIES:

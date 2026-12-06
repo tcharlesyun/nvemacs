@@ -3,6 +3,7 @@
 #+Author:   T. Charles Yun
 #+Created:  2026-11-27-09:28:15
 #+Date:     [2026-11-27 Fri 09:28]
+#+filetags: :documentation:
 #+STARTUP:  hidestars
 #+STARTUP:  oddeven
 #+OPTIONS:  padline:no
@@ -25,3 +26,6 @@ Thank you to Org mode [[https://orgmode.org/]] for the fantastic tool.
 Thank you to the FSF [[https://www.fsf.org/]] for Emacs
 [[https://www.gnu.org/software/emacs/]] and Emacs Lisp
 [[https://www.gnu.org/software/emacs/manual/elisp.html]].
+
+Thank you to [[https://sachachua.com/blog/][Sacha Chua]] for taking the time to provide comments
+and encouragement.  

@@ -3,6 +3,7 @@
 #+Author:   T. Charles Yun
 #+Created:  2026-11-27-09:28:15
 #+Date:     [2026-11-27 Fri 09:28]
+#+filetags: :documentation:
 #+STARTUP:  hidestars
 #+STARTUP:  showall
 #+STARTUP:  hidedrawers
@@ -363,7 +364,9 @@ Default: =rebuild=
 
 What happens when you return to nvEmacs after moving its windows
 around.  =rebuild= puts back the nvEmacs layout.  =respect= leaves your
-windows as they are and just shows the Notelist.
+windows as they are and just shows the Notelist.  With =rebuild=,
+coming back to the Notelist any other way also puts back the
+Notecontent when the frame still has two windows but neither shows it.
 
 *** nvemacs-preview-delay
 
