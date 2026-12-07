@@ -3,6 +3,7 @@
 #+Author:   T. Charles Yun
 #+Created:  2026-11-30-09:29:32
 #+Date:     [2026-11-30 Mon 09:29]
+#+filetags: :documentation:
 #+STARTUP:  hidestars
 #+STARTUP:  showall
 #+STARTUP:  hidedrawers

@@ -33,8 +33,8 @@ the parts of the nvEmacs window:
 *Keys work in the Searchbar and Notelist unless this page says
 otherwise.*  nvEmacs opens each note as a regular file in a buffer with
 the settings applicable to that filetype.  Therefore, keys in a note
-keep their usual meanings, apart from =C-c )= and =C-c C-]= (see [[#every-day][Every
-day]]).
+keep their usual meanings, apart from =C-c (=, =C-c )= and =C-c C-]= (see
+[[#every-day][Every day]] and [[#notecontent-2][Notecontent 2]]).
 
 To learn what you can type in the Searchbar, see [[file:USAGE.org][USAGE.org]].
 
@@ -75,7 +75,7 @@ you have finished with the note, press =F8= to return to the Searchbar.
 | =RET=       | =nvemacs-note-open=             | Opens the selected note                     |
 | =M-RET=     | =nvemacs-note-open-full-frame=  | Opens it in the whole frame                 |
 | =C-c C-c=   | =nvemacs-searchbar-clear=       | Clears the search                           |
-| =F8=, =C-c )= | =nvemacs-searchbar-return=      | Returns to nvEmacs                          |
+| =F8=, =C-c (= | =nvemacs-searchbar-return=      | Returns to nvEmacs                          |
 | =C-c C-]=   | =nvemacs-quit=                  | Exits nvEmacs                               |
 |           | =nvemacs-usage=                 | Shows how to search, in the Notecontent     |
 |           | =nvemacs-version=               | Shows the version of nvEmacs                |
@@ -114,7 +114,7 @@ matches, go to the next and previous one.  See section "Opening a note
 at its section or key" in [[file:USAGE.org][USAGE.org]] for additional details.
 
 =M-RET= does the same things as =RET=, but it always uses the whole frame.
-To bring back the earlier layout, press =F8= or =C-c )=, or kill the
+To bring back the earlier layout, press =F8= or =C-c (=, or kill the
 note's buffer.  In a terminal, you can also press =ESC= and then =RET=.
 
 **** Returning and leaving
@@ -122,8 +122,9 @@ note's buffer.  In a terminal, you can also press =ESC= and then =RET=.
 We suggest binding =F8= to =nvemacs-searchbar-return= to quickly get back
 to nvEmacs; nvEmacs does not set this by default.  [[file:INSTALL.org][INSTALL.org]] shows
 how to set it (or choose another key).  In a note that nvEmacs opened,
-=C-c )= does the same thing.  =C-c C-]= exits nvEmacs.  Those are the only
-two keys that nvEmacs adds to your notes.
+=C-c (= does the same thing.  =C-c C-]= exits nvEmacs, and =C-c )= moves
+the note to Notecontent 2 (see [[#notecontent-2][Notecontent 2]]).  Those are the only three
+keys that nvEmacs adds to your notes.
 
 When you return, the layout is restored, and the cursor is on the
 Searchbar with your search still there.  If you had not typed a
@@ -281,6 +282,9 @@ affects only the current frame.
 | stacked | The Notelist above the Notecontent                   |
 | list    | The Notelist by itself                               |
 
+While Notecontent 2 is open, =C-c C-v= skips =list=, so it changes only
+how the two panes sit (see [[#notecontent-2][Notecontent 2]]).
+
 The home page has three keys of its own:
 
 | Key on the home page | What it does                 |
@@ -288,6 +292,46 @@ The home page has three keys of its own:
 | =RET=                  | Opens the note at the cursor |
 | =g=                    | Updates the page             |
 | =q=                    | Returns to the Searchbar     |
+
+*** Notecontent 2
+:PROPERTIES:
+:CUSTOM_ID: notecontent-2
+:END:
+
+| Key     | Command                    | What it does                                  |
+|---------+----------------------------+-----------------------------------------------|
+| =C-c )=   | =nvemacs-note-as-file=       | Moves the note to Notecontent 2 as a file     |
+| =C-u F8=  | =nvemacs-searchbar-return=   | Returns to nvEmacs, taking this buffer along  |
+
+Notecontent 2 is a second pane beside the Notecontent, for a note you
+want to keep in view while you search for another.  =C-c )= moves the
+selected note there, or the note you are in, and puts the cursor back
+on the Searchbar.  The Notecontent then says "Shown in Notecontent 2"
+until you search again or move to another note.
+
+A note in Notecontent 2 is an ordinary file buffer.  nvEmacs writes
+your changes to it first and then stops looking after it, so you save
+it with =C-x C-s= as you would any file, it has none of nvEmacs's keys,
+and it stays open when you exit nvEmacs.  Each note you send replaces the
+last one in the pane, and the earlier ones stay open: =C-x b= reaches
+them.  nvEmacs's own manual stays read-only.  If you come back to the
+note in the Notelist, the Notecontent shows the same buffer as usual,
+with nvEmacs's keys while it is there, so the two panes can't disagree.
+nvEmacs notices a change you save there the next time you return to the
+Notelist.
+
+=C-u F8= does the same from any buffer, even one that isn't a note, and
+starts nvEmacs if it isn't running.  (This assumes that =F8= runs
+=nvemacs-searchbar-return=, as suggested in [[file:INSTALL.org][INSTALL.org]].)
+
+The two panes sit side by side under the Notelist in the =stacked=
+layout, and one above the other beside the Notelist in the =side=
+layout.  =C-c C-v= switches between those, and auto never leaves only
+the Notelist while Notecontent 2 is open.  If you send a note from the
+=list= layout, the frame changes to your default layout with both
+panes, cramped if the frame is small, and closing Notecontent 2 brings
+the list back.  To close the pane, use =C-x 0= in it.  The file stays
+open, as it does when you exit nvEmacs.
 
 *** Return to earlier searches
 :PROPERTIES:
@@ -494,6 +538,7 @@ The last column names the section of Part 1 that explains the command.
 | =nvemacs-keys-list=                         |                                  | Check the index and your notes   |
 | =nvemacs-layout-cycle=                      | =C-c C-v=                          | Change what is on the screen     |
 | =nvemacs-mode=                              |                                  | Reports and modes                |
+| =nvemacs-note-as-file=                      | ~C-c )~ (and notes)                | Notecontent 2                    |
 | =nvemacs-note-delete=                       |                                  | Manage notes                     |
 | =nvemacs-note-mode=                         |                                  | Reports and modes                |
 | =nvemacs-note-move=                         | =C-c C-w=                          | Manage notes                     |
@@ -534,7 +579,7 @@ The last column names the section of Part 1 that explains the command.
 | =nvemacs-searchbar-history-mode=            |                                  | Reports and modes                |
 | =nvemacs-searchbar-history-next=            | ~M-n~ (Searchbar)                  | Return to earlier searches       |
 | =nvemacs-searchbar-history-previous=        | ~M-p~ (Searchbar)                  | Return to earlier searches       |
-| =nvemacs-searchbar-return=                  | ~F8~, ~C-c )~ (notes), ~q~ (home page) | Every day                        |
+| =nvemacs-searchbar-return=                  | ~F8~, ~C-c (~ (notes), ~q~ (home page) | Every day                        |
 | =nvemacs-tags-edit=                         | =C-c C-q=                          | Manage notes                     |
 | =nvemacs-tags-list=                         |                                  | Manage notes                     |
 | =nvemacs-usage=                             |                                  | Every day                        |

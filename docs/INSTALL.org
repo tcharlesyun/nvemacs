@@ -3,6 +3,7 @@
 #+Author:   T. Charles Yun
 #+Created:  2026-11-28-23:52:23
 #+Date:     [2026-11-28 Sat 23:52]
+#+filetags: :documentation:
 #+STARTUP:  hidestars
 #+STARTUP:  showall
 #+STARTUP:  hidedrawers
@@ -329,6 +330,11 @@ If you installed it by hand, Emacs doesn't know about any of the
 commands until it reads =(require 'nvemacs)=, so keep that line in your
 init file.
 
+** Where to go next
+
+- [[file:GUIDE.org][GUIDE.org]] shows you how to use nvEmacs, starting with your first
+  search.
+- [[file:SETTINGS.org][SETTINGS.org]] explains what you can change.
 
 ** Uninstall
 :PROPERTIES:
@@ -404,10 +410,3 @@ manual:
   holds copies of your notes and their own data directory;
 - the file =~/.ssh/nvemacs_allowed_signers= and the copy of the
   repository in =nvemacs-check/=, from [[#check-a-release][Check a release]].
-
-
-** Where to go next
-
-- [[file:GUIDE.org][GUIDE.org]] shows you how to use nvEmacs, starting with your first
-  search.
-- [[file:SETTINGS.org][SETTINGS.org]] explains what you can change.

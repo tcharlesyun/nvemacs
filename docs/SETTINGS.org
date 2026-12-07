@@ -338,14 +338,15 @@ The layout that nvEmacs tries first:
 | =side=    | The Notelist with the Notecontent beside it                 |
 
 If that layout doesn't fit, nvEmacs tries the other one.  If neither
-fits, it shows only the Notelist.  To change the layout of one frame,
+fits, it shows only the Notelist, except while Notecontent 2 is open:
+then it uses this layout anyway.  To change the layout of one frame,
 use =C-c C-v=.
 
 *** nvemacs-searchbar-return-shows
 
 Default: =typed=
 
-What you see when you return to nvEmacs with =F8=, or with =C-c )= from a
+What you see when you return to nvEmacs with =F8=, or with =C-c (= from a
 note.
 
 | Value          | If you typed a search                       | If you didn't                               |

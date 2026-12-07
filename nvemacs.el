@@ -4,7 +4,7 @@
 
 ;; Author: T. Charles Yun
 ;; Assisted-by: LLM/Claude Code (2026)
-;; Version: 0.1.4
+;; Version: 0.1.5
 ;; Package-Requires: ((emacs "29.1"))
 ;; Keywords: convenience, text, notes, Notational Velocity
 ;; URL: https://github.com/tcharlesyun/nvemacs
@@ -3772,6 +3772,7 @@ restores the search you typed."
   "C-c C-]" #'nvemacs-quit
   "C-c C-g" #'nvemacs-index-refresh
   "C-c C-v" #'nvemacs-layout-cycle
+  "C-c )" #'nvemacs-note-as-file                 ; as in its notes
   "C-c C-l" #'nvemacs-notelist-refresh
   "C-c C-n" #'nvemacs-note-new
   "C-c C-m" #'nvemacs-note-new-in-style
@@ -5999,6 +6000,11 @@ The search history sees the deleted text as a search cleared."
 ;; arrangements: `side' (notelist left, notecontent right), `stacked' (notelist
 ;; top, notecontent below) or `list' (notelist only; a note then takes the whole
 ;; frame).
+;; Notecontent 2 (`nvemacs-note-as-file') splits the notecontent in two:
+;; side by side under the notelist in `stacked', one over the other in
+;; `side'.  It is known by the window parameter `nvemacs-note2', never by
+;; its buffer: what is sent there is an ordinary buffer, the user's.  While
+;; it is open `list' is never used (no room for it).
 ;; State lives in frame parameters, so each frame is independent:
 ;;   nvemacs-active    non-nil while nvEmacs owns the frame
 ;;   nvemacs-l0        window configuration from before `nvemacs'
@@ -6404,12 +6410,17 @@ notelist alone.
           ((alist-get other fits) other)
           (t 'list))))
 
-(defun nvemacs--arrangement (&optional frame)
+(defun nvemacs--arrangement (&optional frame two)
   "Return the arrangement of FRAME, forced or automatic.
 A forced one comes from `nvemacs-layout-cycle'.  The temporary notecontent of
-the home page or USAGE.org turns `list' into `stacked'."
+the home page or USAGE.org turns `list' into `stacked'.  With Notecontent 2
+open in FRAME, or TWO non-nil, `list' becomes `nvemacs-default-arrangement':
+it has no room for the second pane."
   (let ((base (or (nvemacs--fparam 'nvemacs-override frame) (nvemacs--auto-arrangement frame))))
-    (if (and (eq base 'list) (nvemacs--fparam 'nvemacs-temp frame)) 'stacked base)))
+    (cond ((not (eq base 'list)) base)
+          ((or two (nvemacs--note2-window frame)) nvemacs-default-arrangement)
+          ((nvemacs--fparam 'nvemacs-temp frame) 'stacked)
+          (t base))))
 
 (defun nvemacs--list-window (&optional frame)
   "Return the window of FRAME that shows the notelist, or nil."
@@ -6420,58 +6431,115 @@ the home page or USAGE.org turns `list' into `stacked'."
   (cl-find-if (lambda (w) (window-parameter w 'nvemacs-note))
               (window-list (or frame (selected-frame)) 'nomini)))
 
-(defun nvemacs--placeholder ()
-  "The \"No note selected\" buffer, drawn centered in its windows."
-  (let ((buf (get-buffer nvemacs--placeholder-name)))
+(defun nvemacs--note2-window (&optional frame)
+  "Return Notecontent 2 of FRAME, or nil."
+  (cl-find-if (lambda (w) (window-parameter w 'nvemacs-note2))
+              (window-list (or frame (selected-frame)) 'nomini)))
+
+(defconst nvemacs--notice-name " *nvEmacs: shown in Notecontent 2*"
+  "The buffer the notecontent shows for a note just sent to Notecontent 2.")
+
+(defun nvemacs--centered (name msg)
+  "Return buffer NAME, which shows MSG centered in its window."
+  (let ((buf (get-buffer name)))
     (unless buf
-      (setq buf (get-buffer-create nvemacs--placeholder-name))
+      (setq buf (get-buffer-create name))
       (with-current-buffer buf
         (setq-local cursor-type nil mode-line-format nil buffer-read-only t)
         (add-hook 'window-size-change-functions
-                  (lambda (_w) (nvemacs--draw-placeholder)) nil t)))
+                  (lambda (_w) (nvemacs--draw-centered name msg)) nil t)))
     buf))
 
-(defun nvemacs--draw-placeholder ()
-  "Center \"No note selected\" vertically and horizontally."
-  (let ((buf (get-buffer nvemacs--placeholder-name)))
+(defun nvemacs--draw-centered (name msg)
+  "Center MSG vertically and horizontally in buffer NAME."
+  (let ((buf (get-buffer name)))
     (when buf
       (with-current-buffer buf
         (let* ((win (get-buffer-window buf t))
                (lines (if win (/ (window-body-height win) 2) 10))
-               (msg "No note selected")
                (inhibit-read-only t))
           (erase-buffer)
           (insert (make-string (max 0 (1- lines)) ?\n)
                   (propertize " " 'display `(space :align-to (- center ,(/ (length msg) 2))))
                   (propertize msg 'face 'shadow)))))))
 
+(defun nvemacs--placeholder ()
+  "The \"No note selected\" buffer, drawn centered in its windows."
+  (nvemacs--centered nvemacs--placeholder-name "No note selected"))
+
+(defun nvemacs--draw-placeholder ()
+  "Center \"No note selected\" vertically and horizontally."
+  (nvemacs--draw-centered nvemacs--placeholder-name "No note selected"))
+
+(defun nvemacs--notecontent-leave (win new)
+  "Let go of the buffer notecontent WIN shows, as it is to show NEW.
+A buffer nvEmacs did not open keeps `nvemacs-note-mode' only while a
+notecontent shows it: then it is the user's again, keys included."
+  (let ((old (window-buffer win)))
+    (when (and (buffer-live-p old) (not (eq old new))
+               (buffer-local-value 'nvemacs-note-mode old)
+               (not (buffer-local-value 'nvemacs--owned old))
+               (not (cl-some (lambda (w) (and (not (eq w win)) (window-parameter w 'nvemacs-note)))
+                             (get-buffer-window-list old nil t))))
+      (with-current-buffer old (nvemacs-note-mode -1)))))
+
 (defun nvemacs--setup-note-window (win buffer)
   "Make WIN the notecontent and show BUFFER in it.
 With BUFFER nil, show the home page if it is up in WIN's frame, else
-the \"No note selected\" placeholder."
-  (set-window-parameter win 'nvemacs-note t)
-  (let ((shown (or buffer (nvemacs--homepage-up-buffer (window-frame win)))))
-    (set-window-buffer win (or shown (nvemacs--placeholder)))
-    (unless shown (nvemacs--draw-placeholder))))
+the \"No note selected\" placeholder.  Do nothing once nvEmacs has
+exited: a cleanup scheduled before the exit may still run."
+  (when (get-buffer nvemacs--buffer-name)
+    (set-window-parameter win 'nvemacs-note t)
+    (set-window-parameter win 'nvemacs-note2 nil)
+    (let* ((shown (or buffer (nvemacs--homepage-up-buffer (window-frame win))))
+           (new (or shown (nvemacs--placeholder))))
+      (nvemacs--notecontent-leave win new)
+      (set-window-buffer win new)
+      (unless shown (nvemacs--draw-placeholder)))))
 
-(defun nvemacs--apply-layout (&optional frame)
-  "Lay out FRAME in its arrangement, keeping the note shown in the notecontent."
+(defun nvemacs--setup-note2-window (win buffer)
+  "Make WIN Notecontent 2 and show BUFFER in it."
+  (set-window-parameter win 'nvemacs-note nil)
+  (set-window-parameter win 'nvemacs-note2 t)
+  (set-window-buffer win buffer))
+
+(defun nvemacs--apply-layout (&optional frame pane2)
+  "Lay out FRAME in its arrangement, keeping the note shown in the notecontent.
+Notecontent 2 stays, with its buffer, while the notelist is still in a
+window; after \\[delete-other-windows] the frame is the user's and it goes.
+PANE2, a buffer, opens Notecontent 2 with it."
   (let* ((frame (or frame (selected-frame)))
-         (arr (nvemacs--arrangement frame))
+         (lw0 (nvemacs--list-window frame))
+         (w2 (and lw0 (nvemacs--note2-window frame)))
+         (b2 (or pane2 (and w2 (window-buffer w2))))
+         (pt2 (and w2 (not pane2) (window-point w2)))
          (nw (nvemacs--note-window frame))
          (note (and nw (let ((b (window-buffer nw)))
-                         (unless (equal (buffer-name b) nvemacs--placeholder-name) b)))))
+                         (unless (member (buffer-name b)
+                                         (list nvemacs--placeholder-name nvemacs--notice-name))
+                           b)))))
+    (unless lw0                         ; Notecontent 2 went with the layout
+      (dolist (w (window-list frame 'nomini)) (set-window-parameter w 'nvemacs-note2 nil)))
     (with-selected-frame frame
-      (let ((lw (or (nvemacs--list-window frame) (frame-first-window frame))))
+      (let ((arr (nvemacs--arrangement frame b2))
+            (lw (or lw0 (frame-first-window frame))))
         (select-window lw)
         (delete-other-windows lw)
         (set-window-parameter lw 'nvemacs-note nil)
+        (set-window-parameter lw 'nvemacs-note2 nil)
         (set-window-buffer lw nvemacs--buffer-name)
-        (pcase arr
-          ('side (nvemacs--setup-note-window
-                  (split-window lw (max nvemacs-notelist-min-width (/ (frame-width) 3)) 'right) note))
-          ('stacked (nvemacs--setup-note-window
-                     (split-window lw (max (+ nvemacs-notelist-min-lines 2) (/ (frame-height) 3)) 'below) note)))
+        (let ((nw (pcase arr
+                    ('side (split-window lw (max nvemacs-notelist-min-width (/ (frame-width) 3))
+                                         'right))
+                    ('stacked (split-window lw (max (+ nvemacs-notelist-min-lines 2)
+                                                    (/ (frame-height) 3))
+                                            'below)))))
+          (when nw
+            (nvemacs--setup-note-window nw note)
+            (when (buffer-live-p b2)
+              (let ((nw2 (split-window nw nil (if (eq arr 'side) 'below 'right))))
+                (nvemacs--setup-note2-window nw2 b2)
+                (when pt2 (set-window-point nw2 pt2))))))
         (nvemacs--set-fparam 'nvemacs-current arr frame)
         (select-window lw))))
   (nvemacs--sweep))
@@ -6484,6 +6552,7 @@ replaces is closed if nvEmacs opened it and it is unmodified."
     (when (and nw path)
       (nvemacs--set-fparam 'nvemacs-homepage-up nil)
       (let ((buf (nvemacs--visit path (not select))))
+        (nvemacs--notecontent-leave nw buf)
         (set-window-buffer nw buf)
         (nvemacs--section-show buf nw)
         (with-current-buffer nvemacs--buffer-name (setq nvemacs--previewed path))
@@ -6533,7 +6602,7 @@ note is selected at start), and scrolling the notelist changes nothing."
   "Selected title on the searchbar, then live preview.
 Moving from a row onto the searchbar deselects and blanks the notecontent,
 except when returning from a note with `nvemacs-searchbar-return': that
-note stays shown."
+note stays shown; after `nvemacs-note-as-file' its notice does."
   ;; With no rows, the empty line under the searchbar is not a place to be.
   (when (and nvemacs--query-start (null nvemacs--shown) (not (nvemacs--in-query-p)))
     (goto-char nvemacs--query-start)
@@ -6545,7 +6614,8 @@ note stays shown."
   (let ((on-row (not (nvemacs--on-searchbar-p))))
     ;; On a real row: a click on the prompt selects nothing.
     (when (and on-row (nvemacs--selection)) (nvemacs--set-fparam 'nvemacs-homepage-up nil))
-    (when (and nvemacs--on-row (not on-row) (not (eq this-command 'nvemacs-searchbar-return)))
+    (when (and nvemacs--on-row (not on-row)
+               (not (memq this-command '(nvemacs-searchbar-return nvemacs-note-as-file))))
       (nvemacs--clear-notecontent))
     (setq nvemacs--on-row on-row))
   (nvemacs--grow-near-bottom)
@@ -6560,7 +6630,7 @@ note stays shown."
 ;; character or a digit for MAJOR modes, and gives minor modes `C-c'
 ;; followed by punctuation other than {, }, <, >, : and ;.  A minor mode's
 ;; keymap takes precedence over the major mode's, so this binding hides
-;; whatever the note's major mode puts on `C-c C-]'.  `C-c )' above is
+;; whatever the note's major mode puts on `C-c C-]'.  `C-c (' above is
 ;; within the conventions.
 ;;
 ;; Background: `C-c C-]' was chosen because Org leaves it free, so the
@@ -6572,7 +6642,8 @@ note stays shown."
 ;; (`nvemacs-mode-map') is a major-mode map, so `C-c C-]' is fine there.
 (defvar-keymap nvemacs-note-mode-map
   :doc "Keys in the notes nvEmacs shows."
-  "C-c )" #'nvemacs-searchbar-return
+  "C-c (" #'nvemacs-searchbar-return
+  "C-c )" #'nvemacs-note-as-file
   "C-c C-]" #'nvemacs-quit)                     ; Org leaves it free; see TODO
 
 (define-minor-mode nvemacs-note-mode
@@ -6666,7 +6737,9 @@ The note takes the frame in the list-only arrangement, and always for
   "Non-nil if the frame shows exactly the nvEmacs arrangement."
   (let ((lw (nvemacs--list-window)) (nw (nvemacs--note-window))
         (n (length (window-list nil 'nomini))))
-    (and lw (if (eq (nvemacs--arrangement) 'list) (= n 1) (and nw (= n 2))))))
+    (and lw (if (eq (nvemacs--arrangement) 'list)
+                (= n 1)
+              (and nw (= n (if (nvemacs--note2-window) 3 2)))))))
 
 (defun nvemacs--focus-query ()
   "Move the cursor to the end of the searchbar."
@@ -6696,6 +6769,7 @@ The note takes the frame in the list-only arrangement, and always for
                        (list (nvemacs--canonical-path file)))))
 
 (defvar nvemacs--waiting)               ; defined with the pending edits
+(defvar nvemacs--attached)              ; likewise
 
 (defun nvemacs--return-note ()
   "Return the id of the note a return comes back from, or nil.
@@ -6728,11 +6802,20 @@ on its row the searchbar shows its title, as on any selected row."
         (nvemacs--clear-notecontent))))))
 
 ;;;###autoload
-(defun nvemacs-searchbar-return ()
+(defun nvemacs-searchbar-return (&optional send)
   "Return to nvEmacs from anywhere.
-Suggested global key: F8; `C-c )' in notes nvEmacs opened.
-`nvemacs-searchbar-return-shows' sets what the searchbar shows then."
-  (interactive)
+Suggested global key: F8; `C-c (' in notes nvEmacs opened.
+`nvemacs-searchbar-return-shows' sets what the searchbar shows then.
+With a prefix argument SEND, take the current buffer along into
+Notecontent 2, whatever it is, as `nvemacs-note-as-file' does in nvEmacs;
+nvEmacs starts if it is not running."
+  (interactive "P")
+  (if send
+      (nvemacs--return-sending (current-buffer))
+    (nvemacs--return)))
+
+(defun nvemacs--return ()
+  "Return to nvEmacs, as `nvemacs-searchbar-return' does."
   (let* ((l1 (nvemacs--restore-l1-p))
          (active (or l1 (nvemacs--fparam 'nvemacs-active)))
          (id (and active (nvemacs--return-title-p) (nvemacs--return-note))))
@@ -6753,6 +6836,107 @@ Suggested global key: F8; `C-c )' in notes nvEmacs opened.
      (t (nvemacs)))
     (when active (nvemacs--return-finish id))))
 
+;;;; Notecontent 2: a note sent out as an ordinary file
+;;
+;; The note becomes the user's: nvEmacs stops looking after it, as it does
+;; for every note when it exits, and shows it beside the notecontent.  The
+;; window is nvEmacs's; the buffer never is again (it survives the exit,
+;; the sweep and closing the pane).
+
+(defun nvemacs--note-release (buf)
+  "Make BUF an ordinary buffer: nvEmacs stops looking after it.
+A note nvEmacs opened has its waiting edits written first; from then on
+it is saved as any file is.  A note of the docs stays read-only."
+  (with-current-buffer buf
+    (when nvemacs--attached
+      (nvemacs--commit buf)
+      (nvemacs--note-detach))
+    (setq nvemacs--owned nil)
+    (when nvemacs-note-mode (nvemacs-note-mode -1))
+    (when (and buffer-file-name (or (nvemacs--docs-path-p buffer-file-name)
+                                    (nvemacs--readme-path-p buffer-file-name)))
+      (setq buffer-read-only t))))
+
+(defun nvemacs--send-target (command)
+  "Return the buffer COMMAND sends to Notecontent 2, or signal why none.
+In the notelist that is the selected row's note; in a note nvEmacs shows,
+the note."
+  (cond
+   ((eq (current-buffer) (get-buffer nvemacs--buffer-name))
+    (let* ((id (nvemacs--selection))
+           (path (and id (caar (sqlite-select (nvemacs--db) "SELECT path FROM meta WHERE id = ?"
+                                              (list id))))))
+      (unless path
+        (nvemacs--command-error (symbol-name command) "requires a note's row"
+                                "Move to a row and then re-run the command"))
+      (or (find-buffer-visiting path) (find-file-noselect path))))
+   ((and nvemacs-note-mode buffer-file-name) (current-buffer))
+   (t (nvemacs--command-error
+       (symbol-name command) "works in the notelist and in the notes nvEmacs shows"
+       (substitute-command-keys
+        "To send another buffer, use \\[universal-argument] \\[nvemacs-searchbar-return]")))))
+
+(defun nvemacs--send-to-note2 (buf)
+  "Show BUF in Notecontent 2 as an ordinary buffer, then go to the searchbar.
+The notecontent says where the note went instead of showing it twice.
+The selected frame shows nvEmacs."
+  (let* ((l1 (nvemacs--fparam 'nvemacs-l1))
+         (from (get-buffer-window buf))
+         (pt (and from (window-point from))))
+    (when l1                            ; a note took the frame: give it back
+      (when (nvemacs--restore-l1-p) (set-window-configuration (car l1)))
+      (nvemacs--set-fparam 'nvemacs-l1 nil))
+    (nvemacs--set-fparam 'nvemacs-temp nil)
+    (nvemacs--set-fparam 'nvemacs-homepage-up nil)
+    (nvemacs--note-release buf)
+    (let ((w2 (and (nvemacs--list-window) (nvemacs--note2-window))))
+      (if (and w2 (nvemacs--layout-intact-p))
+          (set-window-buffer w2 buf)
+        (nvemacs--apply-layout nil buf)))
+    (let ((w2 (nvemacs--note2-window)) (nw (nvemacs--note-window)))
+      (when (and w2 pt) (set-window-point w2 pt))
+      (when nw
+        (let ((notice (nvemacs--centered nvemacs--notice-name "Shown in Notecontent 2")))
+          (nvemacs--notecontent-leave nw notice)
+          (set-window-buffer nw notice)
+          (nvemacs--draw-centered nvemacs--notice-name "Shown in Notecontent 2"))))
+    (with-current-buffer nvemacs--buffer-name (setq nvemacs--previewed nil))
+    (nvemacs--focus-query)
+    (nvemacs--sweep)
+    (message "%s is in Notecontent 2, as an ordinary buffer" (buffer-name buf))))
+
+(defun nvemacs-note-as-file ()
+  "Move the note to Notecontent 2 as an ordinary file buffer.
+In the notelist, the selected row's note; in a note nvEmacs shows, that
+note.  nvEmacs stops looking after it: it stays open when nvEmacs exits,
+and is saved as any file is.  The cursor goes to the searchbar, to find
+the next note.  From any other buffer,
+\\[universal-argument] \\[nvemacs-searchbar-return] sends that buffer."
+  (interactive nil nvemacs-mode nvemacs-note-mode)
+  (unless (nvemacs--fparam 'nvemacs-active)
+    (nvemacs--command-error "nvemacs-note-as-file" "works in a frame showing nvEmacs"
+                            (substitute-command-keys
+                             "Return with \\[nvemacs-searchbar-return] and then re-run the command")))
+  (nvemacs--send-to-note2 (nvemacs--send-target 'nvemacs-note-as-file)))
+
+(defun nvemacs--return-sending (buf)
+  "Return to nvEmacs taking BUF into Notecontent 2.
+From nvEmacs's own buffers this is `nvemacs-note-as-file'.  Otherwise any
+buffer goes, and nvEmacs starts in this frame if it is not here."
+  (when (or (minibufferp buf)
+            (member (buffer-name buf) (list nvemacs--placeholder-name nvemacs--notice-name
+                                            nvemacs--homepage-name)))
+    (nvemacs--command-error "nvemacs-searchbar-return" "sends a buffer of your own"
+                            "Go to that buffer and then re-run the command"))
+  (let ((own (or (eq buf (get-buffer nvemacs--buffer-name))
+                 (and (buffer-local-value 'nvemacs-note-mode buf) (buffer-file-name buf)))))
+    (unless (and (get-buffer nvemacs--buffer-name) (nvemacs--fparam 'nvemacs-active))
+      (nvemacs))
+    (nvemacs--send-to-note2
+     (if own
+         (with-current-buffer buf (nvemacs--send-target 'nvemacs-searchbar-return))
+       buf))))
+
 (defun nvemacs--note-killed ()
   "Tidy up the frame after a note nvEmacs opened is killed.
 In the full-frame case, restore the notelist; otherwise put \"No note
@@ -6764,7 +6948,9 @@ list-only arrangement for the home page or USAGE.org, collapses."
      ((nvemacs--restore-l1-p)
       (let ((config (car (nvemacs--fparam 'nvemacs-l1))))
         (nvemacs--set-fparam 'nvemacs-l1 nil)
-        (run-at-time 0 nil (lambda () (set-window-configuration config) (nvemacs--focus-query)))))
+        (run-at-time 0 nil (lambda ()
+                             (when (get-buffer nvemacs--buffer-name) ; not after an exit
+                               (set-window-configuration config) (nvemacs--focus-query))))))
      ((cl-some (lambda (w) (and (window-parameter w 'nvemacs-note) (eq (window-buffer w) buf)))
                (window-list frame 'nomini))
       (run-at-time 0 nil
@@ -6780,15 +6966,16 @@ list-only arrangement for the home page or USAGE.org, collapses."
 
 (defun nvemacs-layout-cycle ()
   "Force an arrangement for this frame, the next in a cycle.
-The cycle is auto, side, stacked, list, then auto again.  The forced
-arrangement is reset when nvEmacs quits."
+The cycle is auto, side, stacked, list, then auto again.  While
+Notecontent 2 is open, list is left out: it has no room for it.  The
+forced arrangement is reset when nvEmacs quits."
   (interactive)
-  (let* ((order '(nil side stacked list))
+  (let* ((order (if (nvemacs--note2-window) '(nil side stacked) '(nil side stacked list)))
          (next (or (cadr (memq (nvemacs--fparam 'nvemacs-override) order)) nil)))
     (nvemacs--set-fparam 'nvemacs-override next)
     (nvemacs--set-fparam 'nvemacs-temp nil)
     (nvemacs--apply-layout)
-    (message "nvEmacs layout: %s" (if next next (format "auto (%s)" (nvemacs--auto-arrangement))))))
+    (message "nvEmacs layout: %s" (if next next (format "auto (%s)" (nvemacs--arrangement))))))
 
 (defun nvemacs--maybe-relayout ()
   "After a frame resize: re-arrange if the auto arrangement changed."
@@ -6898,18 +7085,24 @@ and close the placeholder and the unmodified notes nvEmacs opened
   (nvemacs--homepage-save)              ; after the last notes are written
   (nvemacs--sync-disable)
   (nvemacs--release-notes)
+  ;; Now, not in the timer below: an error there must not leave them.
+  (dolist (name (list nvemacs--placeholder-name nvemacs--notice-name))
+    (let ((p (get-buffer name))) (when p (kill-buffer p))))
   (let ((frames (cl-remove-if-not (lambda (f) (frame-parameter f 'nvemacs-active)) (frame-list))))
     ;; After the kill completes: restoring layouts inside the hook would
     ;; race with `kill-buffer' replacing *nvEmacs* in its windows. Not if
     ;; nvEmacs was started again meanwhile: that would tear down the new
     ;; session's windows (found 2026-11-20: a test's cleanup timer fired
-    ;; inside the next test).
+    ;; inside the next test).  One frame failing must not stop the rest.
     (run-at-time 0 nil
                  (lambda ()
                    (unless (get-buffer nvemacs--buffer-name)
                      (dolist (f frames)
-                       (when (frame-live-p f) (with-selected-frame f (nvemacs--leave-frame f))))
-                     (let ((p (get-buffer nvemacs--placeholder-name))) (when p (kill-buffer p)))
+                       (when (frame-live-p f)
+                         (condition-case err
+                             (with-selected-frame f (nvemacs--leave-frame f))
+                           (error (message "nvEmacs: could not restore a frame's layout: %s"
+                                           (error-message-string err))))))
                      (nvemacs--sweep))))))
 
 ;;;; Creating notes

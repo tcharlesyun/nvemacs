@@ -29,6 +29,7 @@ If you haven't installed nvEmacs yet, start with [[file:INSTALL.org][INSTALL.org
 - [[#find-a-note][Find a note]]
 - [[#edit-a-note][Edit a note]]
   - [[#get-back-discarded-edits][Get back discarded edits]]
+- [[#keep-a-note-beside-another][Keep a note beside another]]
 - [[#create-a-note][Create a note]]
 - [[#rename-move-or-delete-a-note][Rename, move or delete a note]]
 - [[#use-tags][Use tags]]
@@ -103,7 +104,7 @@ without opening it.  Move to another note to see that one instead.
 *** 4. Open it
 
 Press =RET= to move the cursor into the note, where you can edit it as
-you would any other file in Emacs.  Press =C-c )= to return to the
+you would any other file in Emacs.  Press =C-c (= to return to the
 Searchbar.  If you have set up =F8=, you can press that instead.
 
 *** 5. Create a note
@@ -221,8 +222,9 @@ away when you clear a search.
 
 nvEmacs opens each note as a regular file in a buffer with the
 settings applicable to that filetype.  Therefore, you can edit it with
-your usual keys and commands.  nvEmacs adds only two keys: =C-c )=
-returns to nvEmacs, and =C-c C-]= exits it.
+your usual keys and commands.  nvEmacs adds only three keys: =C-c (=
+returns to nvEmacs, =C-c C-]= exits it, and =C-c )= moves the note to a
+second pane (see [[#keep-a-note-beside-another][Keep a note beside another]]).
 
 When you edit a note that nvEmacs opened, you don't need to remember
 to save it.  nvEmacs saves your changes when you leave the note,
@@ -294,6 +296,27 @@ parts you need.  If you replace the whole note, you will lose its
 newer changes.  If you deleted the note, you can paste the text into a
 new one.
 
+
+** Keep a note beside another
+:PROPERTIES:
+:CUSTOM_ID: keep-a-note-beside-another
+:END:
+
+Sometimes you want one note in view while you look for another.  Find
+the first note and press =C-c )=, either on its row or in the note
+itself.  It moves to a second pane, Notecontent 2, and the cursor goes
+back to the Searchbar so you can search for the next one.  Open that
+one with =RET= as usual: it appears in the Notecontent, beside the first.
+
+The note in Notecontent 2 becomes an ordinary file.  nvEmacs saves your
+changes to it before it moves, and after that you save it yourself with
+=C-x C-s=.  It stays open when you exit nvEmacs, so you can keep working
+on it, and =C-x b= finds it again later.  To close the pane,
+press =C-x 0= in it.
+
+If =F8= returns you to nvEmacs, =C-u F8= brings the buffer you are in
+along into Notecontent 2, whatever it is.  [[file:COMMANDS.org][COMMANDS.org]] describes how
+the two panes are laid out in each layout.
 
 ** Create a note
 :PROPERTIES:

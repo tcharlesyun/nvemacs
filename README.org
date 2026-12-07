@@ -75,7 +75,7 @@ additional details.
    Use the arrow keys or the mouse to select another.
 
 4. Press =RET= to open the selected note and edit it.  When you have
-   finished, press =F8= or =C-c )= to return to the Searchbar.
+   finished, press =F8= or =C-c (= to return to the Searchbar.
 
 5. To create a note, press =C-c C-c= to clear the search, type a title
    that no note matches and press =RET=.
